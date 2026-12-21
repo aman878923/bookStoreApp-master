@@ -1,9 +1,39 @@
-@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Poppins:wght@500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: "Poppins", sans-serif;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply font-sans antialiased bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200;
+  }
+
+  h1, h2, h3 {
+    @apply tracking-tight;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-pink-500 ring-offset-2 dark:ring-offset-slate-900;
+  }
+}
+
+/* Match react-slick controls to light/dark themes */
+.slick-dots li button:before {
+  @apply text-slate-400 dark:text-slate-500 !important;
+  font-size: 9px !important;
+}
+
+.slick-dots li.slick-active button:before {
+  @apply text-pink-500 !important;
+}
+
+.slick-prev:before,
+.slick-next:before {
+  @apply text-pink-500 !important;
+  font-size: 24px !important;
 }

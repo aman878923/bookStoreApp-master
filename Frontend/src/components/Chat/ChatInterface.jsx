@@ -83,10 +83,18 @@ const renderMessageContent = (content) => {
   });
 };
 
+const QUICK_PROMPTS = [
+  "Recommend a sci-fi book",
+  "Free programming books",
+  "Best classics for beginners",
+];
+
 const ChatInterface = ({ onClose }) => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState(null);
+  const [isSending, setIsSending] = useState(false);
+  const [sessionError, setSessionError] = useState("");
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -95,33 +103,39 @@ const ChatInterface = ({ onClose }) => {
 
   useEffect(() => {
     startNewSession();
-    scrollToBottom();
-  }, []);
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
-  // Add useEffect to scroll on messages update
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, isSending]);
 
   const startNewSession = async () => {
     try {
+      setSessionError("");
       const { data } = await apiClient.post("/api/chat/session/start");
       if (data?.session?._id) {
         setSessionId(data.session._id);
+      } else {
+        setSessionError("Could not start chat session.");
       }
     } catch (error) {
       console.error("Error starting chat session:", error);
+      setSessionError("Chat assistant is currently unavailable.");
     }
   };
 
-  const sendMessage = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || !sessionId) return;
+  const dispatchMessage = async (rawText) => {
+    const userText = rawText.trim();
+    if (!userText || !sessionId || isSending) return;
 
-    const userText = input;
-    const newMessage = { content: userText, sender: "user" };
-    setMessages((prev) => [...prev, newMessage]);
+    setMessages((prev) => [...prev, { content: userText, sender: "user" }]);
     setInput("");
+    setIsSending(true);
 
     try {
       const { data } = await apiClient.post("/api/chat/message", {
@@ -140,22 +154,47 @@ const ChatInterface = ({ onClose }) => {
       }
     } catch (error) {
       console.error("Error sending message:", error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          content: "Sorry, I couldn't process that right now. Please try again.",
+          sender: "bot",
+        },
+      ]);
+    } finally {
+      setIsSending(false);
     }
   };
 
+  const sendMessage = async (e) => {
+    e.preventDefault();
+    await dispatchMessage(input);
+  };
+
   return (
-    <div className="fixed bottom-4 right-4 w-[95%] md:w-[450px] lg:w-[400px] h-[600px] bg-white/90 dark:bg-gray-900/95 rounded-3xl shadow-2xl flex flex-col transition-all duration-300 ease-in-out border border-gray-200/50 dark:border-gray-700/50 backdrop-blur-xl">
-      {/* Modern Header */}
-      <div className="p-6 border-b dark:border-gray-800/50 bg-gradient-to-r from-purple-700 to-blue-600 text-white rounded-t-3xl flex justify-between items-center backdrop-blur-xl shadow-lg">
-        <div className="flex items-center gap-4">
-          <div className="w-3.5 h-3.5 rounded-full bg-emerald-400 animate-pulse shadow-lg shadow-emerald-400/50 ring-4 ring-emerald-400/20"></div>
-          <h3 className="text-xl font-bold tracking-tight">
-            Bookstore AI Assistant
-          </h3>
+    <div
+      role="dialog"
+      aria-label="Bookstore AI Assistant"
+      className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] sm:w-[400px] h-[min(580px,calc(100vh-6rem))] bg-white/95 dark:bg-slate-900/95 rounded-3xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 backdrop-blur-xl overflow-hidden"
+    >
+      {/* Header */}
+      <div className="px-5 py-4 bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white flex justify-between items-center shadow-md">
+        <div className="flex items-center gap-3">
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-pulse ring-4 ring-emerald-300/25"></div>
+          <div>
+            <h3 className="text-base font-bold leading-tight">
+              Bookstore AI Assistant
+            </h3>
+            <p className="text-[11px] text-white/80">
+              {sessionId ? "Online · Ready to help" : sessionError ? "Offline" : "Connecting..."}
+            </p>
+          </div>
         </div>
         <button
+          type="button"
           onClick={onClose}
-          className="hover:bg-white/20 p-3 rounded-full transition-all duration-300 hover:rotate-90 hover:scale-110"
+          aria-label="Close chat assistant"
+          className="hover:bg-white/20 p-2 rounded-full transition-colors"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -174,8 +213,43 @@ const ChatInterface = ({ onClose }) => {
         </button>
       </div>
 
-      {/* Enhanced Messages Container */}
-      <div className="flex-1 p-6 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 space-y-8">
+      {/* Messages Container */}
+      <div className="flex-1 p-5 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 space-y-4">
+        {sessionError && (
+          <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-xs text-center">
+            {sessionError}
+          </div>
+        )}
+
+        {messages.length === 0 && !sessionError && (
+          <div className="h-full flex flex-col items-center justify-center text-center px-3 space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 dark:from-pink-500/20 dark:to-purple-500/20 flex items-center justify-center text-pink-500 text-xl font-bold">
+              AI
+            </div>
+            <div>
+              <p className="font-semibold text-slate-800 dark:text-white text-sm">
+                Need help picking your next read?
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Ask for recommendations, genres, or bookstore info.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={!sessionId || isSending}
+                  onClick={() => dispatchMessage(prompt)}
+                  className="text-xs px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-pink-400 hover:text-pink-500 transition-colors disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {messages.map((msg, index) => (
           <div
             key={index}
@@ -184,41 +258,55 @@ const ChatInterface = ({ onClose }) => {
             }`}
           >
             <div
-              className={`max-w-[85%] p-5 rounded-2xl shadow-xl ${
+              className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed rounded-2xl shadow-sm ${
                 msg.sender === "user"
-                  ? "bg-gradient-to-r from-purple-700 to-blue-600 text-white rounded-tr-none"
-                  : "bg-white/80 dark:bg-gray-800/90 text-gray-800 dark:text-white rounded-tl-none border border-gray-100/20 dark:border-gray-700/50"
-              } transform transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl backdrop-blur-sm`}
+                  ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-tr-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-sm border border-slate-200/70 dark:border-slate-700"
+              }`}
               style={{ whiteSpace: "pre-wrap" }}
             >
               {renderMessageContent(msg.content)}
             </div>
           </div>
         ))}
+
+        {isSending && (
+          <div className="flex justify-start">
+            <div className="px-4 py-3 rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-purple-400 animate-bounce [animation-delay:-0.3s]" />
+              <span className="w-2 h-2 rounded-full bg-pink-400 animate-bounce [animation-delay:-0.15s]" />
+              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" />
+            </div>
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Modern Input Form */}
+      {/* Input Form */}
       <form
         onSubmit={sendMessage}
-        className="p-6 border-t dark:border-gray-800/50 bg-gray-50/90 dark:bg-gray-900/90 rounded-b-3xl backdrop-blur-xl"
+        className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/90"
       >
-        <div className="flex gap-4 items-center">
+        <div className="flex gap-2 items-center">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask anything about books..."
-            className="input w-full bg-white/80 dark:bg-gray-800/80 rounded-2xl px-6 py-4 focus:ring-4 focus:ring-purple-500/30 transition-all duration-300 border border-gray-200/50 dark:border-gray-700/50 focus:outline-none text-gray-700 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 backdrop-blur-sm"
+            placeholder={sessionId ? "Ask anything about books..." : "Connecting..."}
+            disabled={!sessionId || isSending}
+            aria-label="Chat message"
+            className="flex-1 bg-white dark:bg-slate-800 rounded-full px-4 py-2.5 text-sm border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500/40 text-slate-800 dark:text-white placeholder-slate-400 disabled:opacity-60"
           />
           <button
             type="submit"
-            className="btn bg-gradient-to-r from-purple-700 to-blue-600 text-white rounded-2xl px-6 py-3 hover:scale-105 transition-all duration-300 flex items-center gap-2 shadow-lg hover:shadow-purple-500/20 backdrop-blur-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={!sessionId || isSending || !input.trim()}
+            aria-label="Send message"
+            className="px-4 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full text-sm font-medium hover:opacity-95 transition-opacity flex items-center gap-1.5 shadow disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <span className="font-medium text-base">Send</span>
+            <span>Send</span>
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="h-4 w-4"
+              className="h-3.5 w-3.5"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -230,7 +318,7 @@ const ChatInterface = ({ onClose }) => {
                 d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
               />
             </svg>
-          </button>{" "}
+          </button>
         </div>
       </form>
     </div>

@@ -1,6 +1,6 @@
 // Frontend/src/components/Banner.jsx
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import apiClient from "../api/client";
 
@@ -47,8 +47,8 @@ function Banner() {
         <div className="absolute inset-0 bg-gradient-to-r from-pink-100/30 to-purple-100/30 dark:from-pink-900/30 dark:to-purple-900/30"></div>
       </div>
       
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row items-center justify-between py-16 md:py-28 gap-12">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16 md:pt-36 md:pb-24">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-12">
           {/* Left Content */}
           <div className="w-full md:w-1/2 space-y-8 text-center md:text-left">
             <div className="space-y-4">
@@ -86,20 +86,28 @@ function Banner() {
                   />
                 </div>
               </div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full md:w-auto px-8 py-3.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 font-medium disabled:opacity-70 disabled:cursor-not-allowed transform hover:-translate-y-0.5 active:translate-y-0"
-              >
-                {isLoading ? (
-                  <div className="flex items-center justify-center space-x-2">
-                    <div className="w-5 h-5 border-t-2 border-b-2 border-white rounded-full animate-spin"></div>
-                    <span>Processing...</span>
-                  </div>
-                ) : (
-                  "Get Started"
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="px-8 py-3.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white rounded-full shadow-lg hover:shadow-pink-500/25 transition-all duration-300 font-semibold disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {isLoading ? (
+                    <div className="flex items-center justify-center space-x-2">
+                      <div className="w-4 h-4 border-t-2 border-b-2 border-white rounded-full animate-spin"></div>
+                      <span>Processing...</span>
+                    </div>
+                  ) : (
+                    "Get Started"
+                  )}
+                </button>
+                <Link
+                  to="/course"
+                  className="px-7 py-3.5 rounded-full border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 font-semibold hover:border-pink-400 hover:text-pink-600 dark:hover:text-pink-400 transition-colors"
+                >
+                  Explore Books
+                </Link>
+              </div>
             </form>
           </div>
 

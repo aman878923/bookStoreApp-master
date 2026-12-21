@@ -1,8 +1,22 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
 import apiClient from "../api/client";
+
+const PAYMENT_OPTIONS = [
+  { value: "credit_card", label: "Credit Card", desc: "Visa, Mastercard, Amex" },
+  { value: "debit_card", label: "Debit Card", desc: "Direct bank card payment" },
+  { value: "paypal", label: "PayPal", desc: "Fast checkout with PayPal" },
+];
+
+const ADDRESS_FIELDS = [
+  { key: "street", label: "Street Address", placeholder: "123 Literary Lane", span: "md:col-span-2" },
+  { key: "city", label: "City", placeholder: "San Francisco", span: "" },
+  { key: "state", label: "State / Province", placeholder: "CA", span: "" },
+  { key: "zipCode", label: "ZIP / Postal Code", placeholder: "94107", span: "" },
+  { key: "country", label: "Country", placeholder: "United States", span: "" },
+];
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -70,86 +84,141 @@ const Checkout = () => {
     }
   };
 
-
   return (
-    <div className="max-w-4xl mx-auto p-6 pt-24">
-      <h2 className="text-2xl font-bold mb-6">Checkout</h2>
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-white p-6 rounded-lg shadow dark:bg-gray-800">
-          <h3 className="text-xl font-semibold mb-4">Shipping Address</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {Object.entries({
-              street: "Street Address",
-              city: "City",
-              state: "State",
-              zipCode: "ZIP Code",
-              country: "Country",
-            }).map(([field, placeholder]) => (
-              <input
-                key={field}
-                type="text"
-                placeholder={placeholder}
-                className="input input-bordered w-full dark:bg-gray-700"
-                value={shippingAddress[field]}
-                onChange={(e) =>
-                  setShippingAddress((prev) => ({
-                    ...prev,
-                    [field]: e.target.value,
-                  }))
-                }
-                required
-              />
-            ))}
-          </div>
-        </div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pt-28 pb-16 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto">
+        <Link
+          to="/cart"
+          className="text-sm font-medium text-pink-600 dark:text-pink-400 hover:underline inline-block mb-2"
+        >
+          ← Back to Cart
+        </Link>
+        <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-8">
+          Checkout
+        </h1>
 
-        <div className="bg-white p-6 rounded-lg shadow dark:bg-gray-800">
-          <h3 className="text-xl font-semibold mb-4">Payment Method</h3>
-          <select
-            className="select select-bordered w-full dark:bg-gray-700"
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-          >
-            <option value="credit_card">Credit Card</option>
-            <option value="debit_card">Debit Card</option>
-            <option value="paypal">PayPal</option>
-          </select>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow dark:bg-gray-800">
-          <h3 className="text-xl font-semibold mb-4">Order Summary</h3>
-          <div className="space-y-2">
-            {validCartItems.map((item) => (
-              <div
-                key={item.bookId._id}
-                className="flex justify-between items-center py-2"
-              >
-                <div>
-                  <h4 className="font-semibold">{item.bookId.name}</h4>
-                  <p className="text-sm text-gray-500">
-                    Quantity: {item.quantity}
-                  </p>
-                </div>
-                <span>${(Number(item.bookId.price) * Number(item.quantity)).toFixed(2)}</span>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-6">
+            {/* Shipping */}
+            <div className="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-5">
+                Shipping Address
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {ADDRESS_FIELDS.map(({ key, label, placeholder, span }) => (
+                  <div key={key} className={span}>
+                    <label
+                      htmlFor={`addr-${key}`}
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      {label}
+                    </label>
+                    <input
+                      id={`addr-${key}`}
+                      type="text"
+                      placeholder={placeholder}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500/40"
+                      value={shippingAddress[key]}
+                      onChange={(e) =>
+                        setShippingAddress((prev) => ({
+                          ...prev,
+                          [key]: e.target.value,
+                        }))
+                      }
+                      required
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-            <div className="border-t pt-4 mt-4">
-              <div className="flex justify-between items-center font-bold">
-                <span>Total Amount:</span>
-                <span>${calculateTotal().toFixed(2)}</span>
+            </div>
+
+            {/* Payment */}
+            <div className="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-5">
+                Payment Method
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {PAYMENT_OPTIONS.map((opt) => {
+                  const selected = paymentMethod === opt.value;
+                  return (
+                    <label
+                      key={opt.value}
+                      className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${
+                        selected
+                          ? "border-pink-500 bg-pink-50/70 dark:bg-pink-500/10"
+                          : "border-slate-200 dark:border-slate-700 hover:border-pink-300"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value={opt.value}
+                        checked={selected}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        className="sr-only"
+                      />
+                      <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+                        {opt.label}
+                      </span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {opt.desc}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
           </div>
-        </div>
 
-        <button
-          type="submit"
-          className={`btn btn-primary w-full ${isSubmitting ? "loading" : ""}`}
-          disabled={isSubmitting || !validCartItems.length}
-        >
-          {isSubmitting ? "Processing..." : "Place Order"}
-        </button>
-      </form>
+          {/* Summary */}
+          <div className="lg:col-span-1">
+            <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 sticky top-28 space-y-5">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                Order Summary
+              </h2>
+              <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-72 overflow-y-auto pr-1">
+                {validCartItems.map((item) => (
+                  <div
+                    key={item.bookId._id}
+                    className="flex justify-between items-start gap-3 py-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-slate-900 dark:text-white truncate">
+                        {item.bookId.name}
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Qty: {item.quantity}
+                      </p>
+                    </div>
+                    <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">
+                      ${(Number(item.bookId.price) * Number(item.quantity)).toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-2 text-sm">
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>Shipping</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">Free</span>
+                </div>
+                <div className="flex justify-between items-center text-lg font-bold text-slate-900 dark:text-white pt-2">
+                  <span>Total</span>
+                  <span className="text-pink-600 dark:text-pink-400">
+                    ${calculateTotal().toFixed(2)}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-semibold shadow-lg hover:opacity-95 transition-opacity disabled:opacity-50"
+                disabled={isSubmitting || !validCartItems.length}
+              >
+                {isSubmitting ? "Processing Order..." : "Place Order"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </div>
   );
 };

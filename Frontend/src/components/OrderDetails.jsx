@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../api/client";
 
+const ORDER_STEPS = ["pending", "processing", "shipped", "delivered"];
+
 const OrderDetails = () => {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
@@ -79,6 +81,40 @@ const OrderDetails = () => {
             {order.status}
           </span>
         </div>
+
+        {/* Status Progress Stepper */}
+        {order.status !== "cancelled" && (
+          <div className="py-2">
+            <div className="grid grid-cols-4 gap-2">
+              {ORDER_STEPS.map((step, idx) => {
+                const currentIdx = ORDER_STEPS.indexOf(order.status);
+                const reached = idx <= currentIdx;
+                return (
+                  <div key={step} className="flex flex-col items-center gap-2">
+                    <div className="w-full flex items-center">
+                      <div
+                        className={`h-1.5 flex-1 rounded-full ${
+                          reached
+                            ? "bg-gradient-to-r from-pink-500 to-purple-600"
+                            : "bg-slate-200 dark:bg-slate-700"
+                        }`}
+                      />
+                    </div>
+                    <span
+                      className={`text-xs capitalize font-medium ${
+                        reached
+                          ? "text-pink-600 dark:text-pink-400"
+                          : "text-slate-400 dark:text-slate-500"
+                      }`}
+                    >
+                      {step}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">

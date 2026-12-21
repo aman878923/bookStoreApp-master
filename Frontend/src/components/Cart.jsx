@@ -2,104 +2,90 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthProvider";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import { handleBookImageError } from "../utils/bookCover";
 
-const CartItem = ({ item, onQuantityChange, onRemove, loading }) => (
-  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-shadow duration-300 border border-gray-100 dark:border-gray-700">
-    <div className="relative group">
+const CartItem = ({ item, onQuantityChange, onRemove, loading }) => {
+  const unitPrice = Number(item.bookId.price || 0);
+  const lineTotal = unitPrice * Number(item.quantity || 0);
+  return (
+  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-5 sm:p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm hover:shadow-md transition-shadow duration-300 border border-slate-200 dark:border-slate-700">
+    <Link to={`/buy/${item.bookId._id}`} className="relative group shrink-0">
       <img
         src={item.bookId.image}
         alt={item.bookId.name}
+        onError={handleBookImageError}
         className="w-24 h-32 object-cover rounded-xl shadow-md transform transition-transform group-hover:scale-105"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent rounded-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-    </div>
+    </Link>
 
-    <div className="flex-1 space-y-2">
-      <h3 className="font-semibold text-xl dark:text-white">
-        {item.bookId.name}
-      </h3>
-      <p className="text-gray-600 dark:text-gray-400 text-sm">
+    <div className="flex-1 space-y-1.5 min-w-0">
+      <Link to={`/buy/${item.bookId._id}`}>
+        <h3 className="font-semibold text-lg sm:text-xl dark:text-white hover:text-pink-600 dark:hover:text-pink-400 transition-colors truncate">
+          {item.bookId.name}
+        </h3>
+      </Link>
+      <p className="text-slate-500 dark:text-slate-400 text-sm line-clamp-1">
         {item.bookId.category || item.bookId.title}
       </p>
-      <p className="text-pink-600 dark:text-pink-400 font-bold text-lg">
-        ${item.bookId.price}
+      <p className="text-pink-600 dark:text-pink-400 font-bold text-base">
+        {unitPrice === 0 ? "Free" : `$${unitPrice.toFixed(2)} each`}
       </p>
     </div>
 
-    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full sm:w-auto">
-      <div className="flex items-center bg-gray-50 dark:bg-gray-700 rounded-full p-1">
+    <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between gap-3 w-full sm:w-auto">
+      <p className="font-bold text-lg text-slate-900 dark:text-white">
+        {lineTotal === 0 ? "Free" : `$${lineTotal.toFixed(2)}`}
+      </p>
+      <div className="flex items-center gap-2">
+        <div className="flex items-center bg-slate-100 dark:bg-slate-700 rounded-full p-1">
+          <button
+            type="button"
+            aria-label={`Decrease quantity of ${item.bookId.name}`}
+            onClick={() => onQuantityChange(item.bookId._id, item.quantity - 1)}
+            className="p-2 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            disabled={loading || item.quantity <= 1}
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+            </svg>
+          </button>
+          <span className="w-9 text-center text-sm font-semibold dark:text-white">
+            {item.quantity}
+          </span>
+          <button
+            type="button"
+            aria-label={`Increase quantity of ${item.bookId.name}`}
+            onClick={() => onQuantityChange(item.bookId._id, item.quantity + 1)}
+            className="p-2 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            disabled={loading}
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+          </button>
+        </div>
+
         <button
-          onClick={() => onQuantityChange(item.bookId._id, item.quantity - 1)}
-          className={`p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full transition-colors ${
-            loading ? "opacity-50 cursor-not-allowed" : ""
-          }`}
+          type="button"
+          aria-label={`Remove ${item.bookId.name} from cart`}
+          onClick={() => onRemove(item.bookId._id)}
+          className="p-2.5 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors disabled:opacity-50"
           disabled={loading}
         >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeWidth={2}
-              d="M20 12H4"
-            />
-          </svg>
-        </button>
-        <span className="w-12 text-center font-medium dark:text-white">
-          {item.quantity}
-        </span>
-        <button
-          onClick={() => onQuantityChange(item.bookId._id, item.quantity + 1)}
-          className={`p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full transition-colors ${
-            loading ? "opacity-50 cursor-not-allowed" : ""
-          }`}
-          disabled={loading}
-        >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 4v16m8-8H4"
+              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
             />
           </svg>
         </button>
       </div>
-
-      <button
-        onClick={() => onRemove(item.bookId._id)}
-        className={`flex items-center gap-2 px-4 py-2 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors ${
-          loading ? "opacity-50 cursor-not-allowed" : ""
-        }`}
-        disabled={loading}
-      >
-        <svg
-          className="w-4 h-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-          />
-        </svg>
-        <span className="hidden sm:inline">Remove</span>
-      </button>
     </div>
   </div>
-);
+  );
+};
 
 const CartSummary = ({ total, onClear, loading, itemCount }) => (
   <div className="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700 sticky top-24">
@@ -210,11 +196,21 @@ const Cart = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pt-20 pb-12">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pt-28 pb-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="text-4xl font-bold mb-8 dark:text-white">
-          Shopping Cart
-        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+          <div>
+            <Link
+              to="/course"
+              className="text-sm font-medium text-pink-600 dark:text-pink-400 hover:underline inline-block mb-1"
+            >
+              ← Continue Shopping
+            </Link>
+            <h1 className="text-3xl sm:text-4xl font-bold dark:text-white">
+              Shopping Cart
+            </h1>
+          </div>
+        </div>
 
         {!validCartItems.length ? (
           <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700">

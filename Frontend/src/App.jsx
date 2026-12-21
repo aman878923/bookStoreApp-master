@@ -1,5 +1,5 @@
-import React from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import Home from "./home/Home";
 import Courses from "./courses/Courses";
@@ -8,7 +8,7 @@ import About from "./components/About";
 import Contact from "./components/Contact";
 import Buy from "./components/Buy";
 import Cart from "./components/Cart";
-import { AuthProvider, useAuth } from "./context/AuthProvider.jsx";
+import { useAuth } from "./context/AuthProvider.jsx";
 import Navbar from "./components/Navbar";
 import Login from "./components/Login";
 import Dashboard from "./components/Dashboard/Dashboard";
@@ -16,17 +16,24 @@ import SearchResults from "./components/SearchResults";
 import Checkout from "./components/Checkout";
 import OrderDetails from "./components/OrderDetails";
 import ResetPassword from "./components/ResetPassword";
-
-import ChatInterface from "./components/Chat/ChatInterface";
 import ChatButton from "./components/Chat/ChatButton.jsx";
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
+  return null;
+}
 
 function App() {
   const { authUser } = useAuth();
 
   return (
-    <div className="min-h-screen dark:bg-slate-900 dark:text-white">
+    <div className="min-h-screen flex flex-col bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200">
+      <ScrollToTop />
       <Navbar />
-      <div>
+      <main className="flex-1">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/bookStoreApp-master" element={<Navigate to="/" replace />} />
@@ -58,11 +65,17 @@ function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <Login /> {/* Add Login component here to ensure it's always rendered */}
-
-        <ChatButton />
-        <Toaster />
-      </div>
+      </main>
+      <Login />
+      <ChatButton />
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 3000,
+          className:
+            "dark:bg-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-lg",
+        }}
+      />
     </div>
   );
 }
