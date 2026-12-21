@@ -1,30 +1,20 @@
-import nodemailer from 'nodemailer';
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  host: "smtp.gmail.com",
-  port: 587,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-  secure: false,
-  tls: {
-    rejectUnauthorized: false,
-  },
-});
+import { transporter } from "../config/nodemailer.js";
+import { escapeHtml } from "./sanitize.js";
 
 export const sendOrderConfirmationEmail = async (userEmail, order) => {
   const orderTotal = order.books.reduce((total, item) => total + (item.price * item.quantity), 0);
   
   const orderItemsHtml = order.books.map(item => `
     <tr>
-      <td style="padding: 10px; border-bottom: 1px solid #eee; word-break: break-word;">${item.book.name}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">$${(item.price).toFixed(2)}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">$${(item.price * item.quantity).toFixed(2)}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #eee; word-break: break-word;">${escapeHtml(item.book?.name || "Book")}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${Number(item.quantity)}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">$${Number(item.price).toFixed(2)}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">$${(Number(item.price) * Number(item.quantity)).toFixed(2)}</td>
     </tr>
   `).join('');
+
+  const safeOrderId = escapeHtml(order._id);
+  const safeOrderUrl = escapeHtml(`${process.env.FRONTEND_URL}/orders/${order._id}`);
 
   const mailOptions = {
     from: process.env.EMAIL_USER,
@@ -36,7 +26,7 @@ export const sendOrderConfirmationEmail = async (userEmail, order) => {
           <div style="background: white; padding: 20px; border-radius: 8px;">
             <h1 style="color: #ec4899; text-align: center; font-size: 24px; margin: 0 0 20px 0;">Thank You for Your Order!</h1>
             
-            <p style="color: #374151; margin: 5px 0;">Order ID: ${order._id}</p>
+            <p style="color: #374151; margin: 5px 0;">Order ID: ${safeOrderId}</p>
             <p style="color: #374151; margin: 5px 0;">Order Date: ${new Date().toLocaleDateString()}</p>
             
             <div style="width: 100%; overflow-x: auto;">
@@ -64,14 +54,14 @@ export const sendOrderConfirmationEmail = async (userEmail, order) => {
             <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
               <h3 style="color: #374151; margin: 0 0 10px 0;">Shipping Address:</h3>
               <p style="color: #6b7280; margin: 0;">
-                ${order.shippingAddress.street}<br>
-                ${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zipCode}<br>
-                ${order.shippingAddress.country}
+                ${escapeHtml(order.shippingAddress.street)}<br>
+                ${escapeHtml(order.shippingAddress.city)}, ${escapeHtml(order.shippingAddress.state)} ${escapeHtml(order.shippingAddress.zipCode)}<br>
+                ${escapeHtml(order.shippingAddress.country)}
               </p>
             </div>
 
             <div style="text-align: center; margin-top: 30px;">
-              <a href="${process.env.FRONTEND_URL}/orders/${order._id}" 
+              <a href="${safeOrderUrl}" 
                  style="display: inline-block;
                         background: linear-gradient(to right, #ec4899, #8b5cf6);
                         color: white;

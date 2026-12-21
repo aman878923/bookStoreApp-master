@@ -1,12 +1,93 @@
 import { useState, useEffect, useRef } from "react";
-import { useAuth } from "../../context/AuthProvider";
+import apiClient from "../../api/client";
+
+const isSafeHttpUrl = (rawUrl) => {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const renderInlineTokens = (text, keyPrefix) => {
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const parts = String(text).split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={key}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={key}>{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code key={key} className="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 text-sm">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const [, label, href] = linkMatch;
+      if (isSafeHttpUrl(href)) {
+        return (
+          <a
+            key={key}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {label}
+          </a>
+        );
+      }
+      return label;
+    }
+    return part;
+  });
+};
+
+const renderMessageContent = (content) => {
+  const lines = String(content ?? "").split("\n");
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trimStart();
+    let body;
+    if (trimmed.startsWith("### ")) {
+      body = <h3 className="font-semibold text-base">{renderInlineTokens(trimmed.slice(4), lineIdx)}</h3>;
+    } else if (trimmed.startsWith("## ")) {
+      body = <h2 className="font-bold text-lg">{renderInlineTokens(trimmed.slice(3), lineIdx)}</h2>;
+    } else if (trimmed.startsWith("# ")) {
+      body = <h1 className="font-bold text-xl">{renderInlineTokens(trimmed.slice(2), lineIdx)}</h1>;
+    } else if (trimmed.startsWith("> ")) {
+      body = (
+        <blockquote className="border-l-2 border-current pl-3 opacity-90">
+          {renderInlineTokens(trimmed.slice(2), lineIdx)}
+        </blockquote>
+      );
+    } else if (trimmed.startsWith("- ")) {
+      body = <span>• {renderInlineTokens(trimmed.slice(2), lineIdx)}</span>;
+    } else {
+      body = renderInlineTokens(line, lineIdx);
+    }
+
+    return (
+      <span key={lineIdx}>
+        {body}
+        {lineIdx < lines.length - 1 && <br />}
+      </span>
+    );
+  });
+};
 
 const ChatInterface = ({ onClose }) => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState(null);
   const messagesEndRef = useRef(null);
-  const { token } = useAuth();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -24,19 +105,10 @@ const ChatInterface = ({ onClose }) => {
 
   const startNewSession = async () => {
     try {
-      const response = await fetch(
-        "https://bookstoreapp-master.onrender.com/api/chat/session/start",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("Token")}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-      const data = await response.json();
-
-      setSessionId(data.session._id);
+      const { data } = await apiClient.post("/api/chat/session/start");
+      if (data?.session?._id) {
+        setSessionId(data.session._id);
+      }
     } catch (error) {
       console.error("Error starting chat session:", error);
     }
@@ -44,36 +116,28 @@ const ChatInterface = ({ onClose }) => {
 
   const sendMessage = async (e) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() || !sessionId) return;
 
-    const newMessage = { content: input, sender: "user" };
+    const userText = input;
+    const newMessage = { content: userText, sender: "user" };
     setMessages((prev) => [...prev, newMessage]);
     setInput("");
 
     try {
-      const response = await fetch(
-        "https://bookstoreapp-master.onrender.com/api/chat/message",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("Token")}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            sessionId,
-            content: input,
-          }),
-        }
-      );
-      const data = await response.json();
-      const formattedResponse = {
-        content: data.message
-          .split("\n")
-          .map((line) => line.trim())
-          .join("\n"),
-        sender: "bot",
-      };
-      setMessages((prev) => [...prev, formattedResponse]);
+      const { data } = await apiClient.post("/api/chat/message", {
+        sessionId,
+        content: userText,
+      });
+      if (typeof data?.message === "string") {
+        const formattedResponse = {
+          content: data.message
+            .split("\n")
+            .map((line) => line.trim())
+            .join("\n"),
+          sender: "bot",
+        };
+        setMessages((prev) => [...prev, formattedResponse]);
+      }
     } catch (error) {
       console.error("Error sending message:", error);
     }
@@ -126,8 +190,9 @@ const ChatInterface = ({ onClose }) => {
                   : "bg-white/80 dark:bg-gray-800/90 text-gray-800 dark:text-white rounded-tl-none border border-gray-100/20 dark:border-gray-700/50"
               } transform transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl backdrop-blur-sm`}
               style={{ whiteSpace: "pre-wrap" }}
-              dangerouslySetInnerHTML={{ __html: msg.content }}
-            />
+            >
+              {renderMessageContent(msg.content)}
+            </div>
           </div>
         ))}
         <div ref={messagesEndRef} />

@@ -2,8 +2,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import axios from "axios";
-import bannerImg from "/public/Banner.png"; // Import banner image
+import apiClient from "../api/client";
 
 function Banner() {
   const [email, setEmail] = useState("");
@@ -27,7 +26,7 @@ function Banner() {
     setIsLoading(true);
     try {
       // Send welcome email
-      await axios.post("https://bookstoreapp-master.onrender.com/contact/welcome-email", {
+      await apiClient.post("/contact/welcome-email", {
         email: email
       });
 
@@ -109,7 +108,7 @@ function Banner() {
             <div className="relative">
               <div className="absolute -inset-1 bg-gradient-to-r from-pink-500 to-purple-600 rounded-2xl blur opacity-30 group-hover:opacity-40 transition duration-1000"></div>
               <img
-                src={bannerImg}
+                src="/Banner.png"
                 alt="Banner illustration"
                 className="relative w-full max-w-xl mx-auto rounded-2xl shadow-2xl"
               />

@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../../context/AuthProvider';
+import apiClient from '../../api/client';
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { authUser } = useAuth();
 
   useEffect(() => {
     fetchOrders();
@@ -12,12 +11,7 @@ const Orders = () => {
 
   const fetchOrders = async () => {
     try {
-      const response = await fetch('https://bookstoreapp-master.onrender.com/order/my-orders', {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('Token')}`
-        }
-      });
-      const data = await response.json();
+      const { data } = await apiClient.get('/order/my-orders');
       if (data.success) {
         setOrders(data.orders);
       }
@@ -56,9 +50,9 @@ const Orders = () => {
               
               <div className="mt-4 border-t dark:border-gray-600 pt-4">
                 <h4 className="font-medium mb-2 dark:text-white">Items</h4>
-                {order.books.map((item) => (
-                  <div key={item._id} className="flex justify-between text-sm dark:text-gray-300">
-                    <span>{item.book.name}</span>
+                {order.books.map((item, idx) => (
+                  <div key={item._id || idx} className="flex justify-between text-sm dark:text-gray-300">
+                    <span>{item.book?.name || "Book"}</span>
                     <span>Qty: {item.quantity}</span>
                   </div>
                 ))}

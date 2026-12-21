@@ -20,16 +20,39 @@ import orderRoute from "./route/order.route.js";
 const app = express();
 dotenv.config();
 
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = (process.env.FRONTEND_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin:
+      allowedOrigins.length > 0
+        ? allowedOrigins
+        : process.env.NODE_ENV === "production"
+        ? false
+        : true,
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "1mb" }));
 
 const PORT = process.env.PORT || 4000;
 const URI = process.env.MongoDBURI;
 
+if (!process.env.JWT_SECRET) {
+  console.error("❌ JWT_SECRET environment variable is required");
+  process.exit(1);
+}
+
+if (!URI) {
+  console.error("❌ MongoDBURI environment variable is required");
+  process.exit(1);
+}
+
 mongoose
   .connect(URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
     authSource: "admin",
     retryWrites: true,
     serverSelectionTimeoutMS: 5000,
@@ -56,14 +79,6 @@ app.use(
     ].join(" ");
   })
 );
-app.use((req, res, next) => {
-  console.log("Request received:", {
-    method: req.method,
-    path: req.path,
-    body: req.body,
-  });
-  next();
-});
 
 app.use("/book", bookRoute);
 app.use("/user", userRoute);
@@ -88,6 +103,6 @@ io.on("connection", (socket) => {
     console.log("User disconnected:", socket.userId);
   });
 });
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`🚀 Server is running on port ${PORT}`);
 });

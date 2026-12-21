@@ -1,3 +1,5 @@
+import { escapeHtml } from "./sanitize.js";
+
 export const getWelcomeEmailTemplate = (username) => `
   <div style="max-width: 600px; margin: 0 auto; padding: 20px; font-family: Arial, sans-serif;">
     <div style="background: linear-gradient(to right, #ec4899, #8b5cf6); padding: 2px; border-radius: 10px;">
@@ -5,7 +7,7 @@ export const getWelcomeEmailTemplate = (username) => `
         <h1 style="color: #ec4899; text-align: center; margin-bottom: 30px;">Welcome to BookStore! 📚</h1>
         
         <p style="color: #374151; font-size: 16px; line-height: 1.6;">
-          Dear ${username},
+          Dear ${escapeHtml(username)},
         </p>
         
         <p style="color: #374151; font-size: 16px; line-height: 1.6;">
@@ -13,7 +15,7 @@ export const getWelcomeEmailTemplate = (username) => `
         </p>
         
         <div style="text-align: center; margin: 40px 0;">
-          <a href="${process.env.FRONTEND_URL}/books" 
+          <a href="${process.env.FRONTEND_URL}/course" 
              style="background: linear-gradient(to right, #ec4899, #8b5cf6);
                     color: white;
                     padding: 12px 30px;

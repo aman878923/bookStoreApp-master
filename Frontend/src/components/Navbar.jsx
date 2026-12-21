@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Login from "./Login";
 import Logout from "./Logout";
 import { useAuth } from "../context/AuthProvider";
-import axios from "axios";
+import apiClient from "../api/client";
 import SearchResults from "./SearchResults";
 import { Link, useNavigate } from "react-router-dom";
 import { FaSearch, FaBars, FaSun, FaMoon, FaUser } from "react-icons/fa";
@@ -42,10 +42,8 @@ function Navbar() {
   const handleSearchClick = async () => {
     if (searchTerm.trim()) {
       try {
-        const response = await axios.get(
-          `https://bookstoreapp-master.onrender.com/book/search?q=${encodeURIComponent(
-            searchTerm
-          )}`
+        const response = await apiClient.get(
+          `/book/search?q=${encodeURIComponent(searchTerm)}`
         );
         navigate("/search", { state: { results: response.data, searchTerm } });
       } catch (error) {

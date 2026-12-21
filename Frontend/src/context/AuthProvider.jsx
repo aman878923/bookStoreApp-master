@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import axios from "axios";
+import apiClient from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -19,12 +20,36 @@ export const AuthProvider = ({ children }) => {
     return savedTheme ? savedTheme : "light";
   });
 
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem("Token");
+    localStorage.removeItem("Users");
+    delete axios.defaults.headers.common['Authorization'];
+    setAuthUser(null);
+    setCartItems([]);
+  }, []);
+
+  useEffect(() => {
+    const onAuthExpired = () => handleLogout();
+    window.addEventListener("auth:expired", onAuthExpired);
+    return () => window.removeEventListener("auth:expired", onAuthExpired);
+  }, [handleLogout]);
+
+  const fetchCartItems = useCallback(async () => {
+    if (!authUser?._id) return;
+    try {
+      const response = await apiClient.get(`/cart/${authUser._id}`);
+      setCartItems(response.data.items || []);
+    } catch (error) {
+      console.error("Error fetching cart items:", error);
+    }
+  }, [authUser?._id]);
+
   // Fetch cart items on user login
   useEffect(() => {
     if (authUser) {
       fetchCartItems();
     }
-  }, [authUser]);
+  }, [authUser, fetchCartItems]);
 
   // Update theme in localStorage and apply to document
   useEffect(() => {
@@ -32,57 +57,57 @@ export const AuthProvider = ({ children }) => {
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  const fetchCartItems = async () => {
-    try {
-      const response = await axios.get(`https://bookstoreapp-master.onrender.com/cart/${authUser._id}`);
-      setCartItems(response.data.items || []);
-    } catch (error) {
-      console.error("Error fetching cart items:", error);
-    }
-  };
-
   const addToCart = async (bookId, quantity = 1) => {
     try {
-      await axios.post('https://bookstoreapp-master.onrender.com/cart/add', {
-        userId: authUser._id,
+      await apiClient.post('/cart/add', {
         bookId,
         quantity
       });
-      fetchCartItems();
+      await fetchCartItems();
     } catch (error) {
       console.error("Error adding to cart:", error);
+      throw error;
+    }
+  };
+
+  const updateCartQuantity = async (bookId, quantity) => {
+    try {
+      await apiClient.put('/cart/update', {
+        bookId,
+        quantity
+      });
+      await fetchCartItems();
+    } catch (error) {
+      console.error("Error updating cart quantity:", error);
+      throw error;
     }
   };
 
   const removeFromCart = async (bookId) => {
     try {
-      await axios.post('https://bookstoreapp-master.onrender.com/cart/remove', {
-        userId: authUser._id,
+      await apiClient.post('/cart/remove', {
         bookId
       });
-      fetchCartItems();
+      await fetchCartItems();
     } catch (error) {
       console.error("Error removing from cart:", error);
+      throw error;
     }
   };
 
   const clearCart = async () => {
     try {
-      await axios.post('https://bookstoreapp-master.onrender.com/cart/clear', {
-        userId: authUser._id
-      });
+      await apiClient.post('/cart/clear');
       setCartItems([]);
     } catch (error) {
       console.error("Error clearing cart:", error);
+      throw error;
     }
   };
 
   const handleLogin = async (loginData) => {
     try {
-      const response = await axios.post(
-        'https://bookstoreapp-master.onrender.com/user/login', 
-        loginData
-      );
+      const response = await apiClient.post('/user/login', loginData);
       
       const { token, user } = response.data;
       
@@ -103,14 +128,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("Token");
-    localStorage.removeItem("Users");
-    delete axios.defaults.headers.common['Authorization'];
-    setAuthUser(null);
-    setCartItems([]);
-  };
-
   const toggleTheme = () => {
     setTheme((prevTheme) => (prevTheme === "light" ? "dark" : "light"));
   };
@@ -120,6 +137,7 @@ export const AuthProvider = ({ children }) => {
     setAuthUser,
     cartItems,
     addToCart,
+    updateCartQuantity,
     removeFromCart,
     clearCart,
     handleLogin,

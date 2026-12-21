@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { FaFilter, FaSort, FaTimes } from "react-icons/fa";
 import Cards from "./Cards";
-import axios from "axios";
+import apiClient from "../api/client";
 
 const FilterButton = ({ active, onClick, children }) => (
   <motion.button
@@ -31,9 +31,7 @@ function Course() {
     const getBook = async () => {
       try {
         setIsLoading(true);
-        const res = await axios.get(
-          "https://bookstoreapp-master.onrender.com/book"
-        );
+        const res = await apiClient.get("/book");
         setBook(res.data);
         setFilteredBooks(res.data);
       } catch (error) {

@@ -1,21 +1,104 @@
+import mongoose from "mongoose";
 import Order from "../model/order.model.js";
+import Book from "../model/book.model.js";
+import UserActivity from "../model/userActivity.model.js";
 import { sendOrderConfirmationEmail } from "../utils/emailService.js";
+import { computeVerifiedOrder } from "../utils/orderPricing.js";
+
+const ALLOWED_PAYMENT_METHODS = new Set(["credit_card", "debit_card", "paypal"]);
+const REQUIRED_ADDRESS_FIELDS = ["street", "city", "state", "zipCode", "country"];
 
 export const createOrder = async (req, res) => {
   try {
-    const { books, shippingAddress, paymentMethod, totalAmount } = req.body;
+    const { books, shippingAddress, paymentMethod } = req.body;
     const userId = req.user.id;
+
+    if (!Array.isArray(books) || books.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Order must contain at least one book",
+      });
+    }
+
+    if (!ALLOWED_PAYMENT_METHODS.has(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment method",
+      });
+    }
+
+    if (
+      !shippingAddress ||
+      typeof shippingAddress !== "object" ||
+      REQUIRED_ADDRESS_FIELDS.some(
+        (field) =>
+          typeof shippingAddress[field] !== "string" ||
+          !shippingAddress[field].trim()
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Complete shipping address is required",
+      });
+    }
+
+    const sanitizedAddress = {
+      street: shippingAddress.street.trim(),
+      city: shippingAddress.city.trim(),
+      state: shippingAddress.state.trim(),
+      zipCode: shippingAddress.zipCode.trim(),
+      country: shippingAddress.country.trim(),
+    };
+
+    const requestedItems = [];
+    for (const item of books) {
+      const bookId = item?.book;
+      const quantity = Number(item?.quantity);
+      if (
+        !mongoose.isValidObjectId(bookId) ||
+        !Number.isInteger(quantity) ||
+        quantity < 1
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Each order item must have a valid book id and positive integer quantity",
+        });
+      }
+      requestedItems.push({ bookId: String(bookId), quantity });
+    }
+
+    const uniqueBookIds = [...new Set(requestedItems.map((i) => i.bookId))];
+    const dbBooks = await Book.find({ _id: { $in: uniqueBookIds } });
+    const bookMap = new Map(dbBooks.map((b) => [b._id.toString(), b]));
+
+    let verifiedBooks;
+    let totalAmount;
+    try {
+      ({ verifiedBooks, totalAmount } = computeVerifiedOrder(requestedItems, bookMap));
+    } catch (pricingError) {
+      return res.status(pricingError.statusCode || 400).json({
+        success: false,
+        message: pricingError.message,
+      });
+    }
 
     const order = await Order.create({
       user: userId,
-      books,
-      shippingAddress,
+      books: verifiedBooks,
+      shippingAddress: sanitizedAddress,
       paymentMethod,
       totalAmount,
     });
 
+    await UserActivity.insertMany(
+      verifiedBooks.map((item) => ({
+        userId,
+        bookId: item.book,
+        activityType: "purchase",
+      }))
+    );
+
     await order.populate("books.book");
-    // In createOrder function, update the email sending part to:
     await sendOrderConfirmationEmail(req.user.email, order);
 
     res.status(201).json({
@@ -65,7 +148,7 @@ export const getRecentOrders = async (req, res) => {
     const orders = await Order.find()
       .sort({ createdAt: -1 })
       .limit(10)
-      .populate("user");
+      .populate("user", "fullname email");
     res.status(200).json(orders);
   } catch (error) {
     res.status(500).json({ message: "Error fetching recent orders" });
@@ -93,6 +176,13 @@ export const getUserOrders = async (req, res) => {
 
 export const getOrderById = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order id",
+      });
+    }
+
     const order = await Order.findById(req.params.orderId).populate(
       "books.book"
     );

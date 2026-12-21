@@ -3,9 +3,12 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import Login from "./Login";
 import { useForm } from "react-hook-form";
 import axios from "axios";
+import apiClient from "../api/client";
 import toast from "react-hot-toast";
+import { useAuth } from "../context/AuthProvider";
 
 function Signup() {
+  const { setAuthUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -45,26 +48,18 @@ function Signup() {
   const onSubmit = async (data) => {
     try {
       setLoading(true);
-      const response = await axios.post(
-        "https://bookstoreapp-master.onrender.com/user/signup",
-        {
-          fullname: data.fullname,
-          email: data.email,
-          password: data.password,
-        },
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-        }
-      );
+      const response = await apiClient.post("/user/signup", {
+        fullname: data.fullname,
+        email: data.email,
+        password: data.password,
+      });
 
       if (response.data) {
         toast.success("Welcome to BookStore!");
         localStorage.setItem("Users", JSON.stringify(response.data.user));
-        // Store the token
         localStorage.setItem("Token", response.data.token);
+        axios.defaults.headers.common["Authorization"] = `Bearer ${response.data.token}`;
+        setAuthUser(response.data.user);
         navigate(from, { replace: true });
       }
     } catch (error) {

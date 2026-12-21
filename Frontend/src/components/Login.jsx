@@ -1,16 +1,22 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import axios from "axios";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthProvider";
+import apiClient from "../api/client";
 
-function Login() {
-  const { handleLogin } = useAuth();  // Use object destructuring
+function Login({ isPage = false }) {
+  const { handleLogin } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [sendingReset, setSendingReset] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
+  const from =
+    typeof location.state?.from === "string"
+      ? location.state.from
+      : location.state?.from?.pathname || "/";
 
   const {
     register,
@@ -27,12 +33,14 @@ function Login() {
         email: data.email,
         password: data.password,
       });
-  
+
       if (result.success) {
         toast.success("Welcome back!");
-        const modal = document.getElementById("my_modal_3");
-        if (modal) {
-          modal.close();
+        if (!isPage) {
+          const modal = document.getElementById("my_modal_3");
+          if (modal) {
+            modal.close();
+          }
         }
         navigate(from, { replace: true });
       } else {
@@ -44,31 +52,93 @@ function Login() {
       setLoading(false);
     }
   };
-  
 
-  return (
-    <dialog id="my_modal_3" className="modal">
-      <div className="modal-box bg-white dark:bg-gray-800 p-8 max-w-md w-full mx-auto rounded-xl shadow-xl backdrop-blur-lg backdrop-filter bg-opacity-90 dark:bg-opacity-90 border border-gray-200 dark:border-gray-700">
-        {/* Header Section */}
-        <div className="text-center mb-8">
-          <h3 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-600">
-            Welcome Back
-          </h3>
-          
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) {
+      toast.error("Please enter your email address");
+      return;
+    }
+
+    try {
+      setSendingReset(true);
+      const { data } = await apiClient.post("/user/forgot-password", {
+        email: resetEmail.trim(),
+      });
+      toast.success(
+        data?.message || "If an account exists, a reset link has been sent."
+      );
+      setForgotMode(false);
+      setResetEmail("");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Unable to send reset email"
+      );
+    } finally {
+      setSendingReset(false);
+    }
+  };
+
+  const formContent = (
+    <div className="bg-white dark:bg-gray-800 p-8 max-w-md w-full mx-auto rounded-xl shadow-xl backdrop-blur-lg backdrop-filter bg-opacity-90 dark:bg-opacity-90 border border-gray-200 dark:border-gray-700 relative">
+      {/* Header Section */}
+      <div className="text-center mb-8">
+        <h3 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-600">
+          {forgotMode ? "Reset Password" : "Welcome Back"}
+        </h3>
+
+        {!forgotMode && (
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
             Don't have an account yet?{" "}
             <button
+              type="button"
               onClick={() => {
-                document.getElementById("my_modal_3").close();
-                navigate("/signup"); // Add navigation to signup page
+                if (!isPage) {
+                  document.getElementById("my_modal_3")?.close();
+                }
+                navigate("/signup");
               }}
               className="font-medium text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 transition-all duration-300"
             >
               Sign up here
             </button>
           </p>
-        </div>
+        )}
+      </div>
 
+      {forgotMode ? (
+        <form onSubmit={handleForgotPassword} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Email Address
+            </label>
+            <input
+              type="email"
+              placeholder="you@example.com"
+              value={resetEmail}
+              onChange={(e) => setResetEmail(e.target.value)}
+              className="block w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 focus:border-transparent dark:bg-gray-700 dark:text-white transition-all duration-300"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={sendingReset}
+            className="w-full px-4 py-3 text-sm font-medium text-white bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 rounded-lg transition-all duration-300 disabled:opacity-50"
+          >
+            {sendingReset ? "Sending reset link..." : "Send Reset Link"}
+          </button>
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => setForgotMode(false)}
+              className="text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 dark:hover:text-pink-400 transition-colors duration-300"
+            >
+              Back to Sign in
+            </button>
+          </div>
+        </form>
+      ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Email Field */}
           <div className="group">
@@ -189,14 +259,17 @@ function Login() {
           <div className="text-center">
             <button
               type="button"
+              onClick={() => setForgotMode(true)}
               className="text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 dark:hover:text-pink-400 transition-colors duration-300"
             >
               Forgot your password?
             </button>
           </div>
         </form>
+      )}
 
-        {/* Close Modal Button */}
+      {/* Close Modal Button */}
+      {!isPage && (
         <div className="modal-action absolute top-2 right-2">
           <form method="dialog">
             <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-300">
@@ -214,6 +287,22 @@ function Login() {
             </button>
           </form>
         </div>
+      )}
+    </div>
+  );
+
+  if (isPage) {
+    return (
+      <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 pt-20">
+        {formContent}
+      </div>
+    );
+  }
+
+  return (
+    <dialog id="my_modal_3" className="modal">
+      <div className="modal-box p-0 bg-transparent shadow-none max-w-md w-full">
+        {formContent}
       </div>
     </dialog>
   );

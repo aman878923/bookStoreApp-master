@@ -4,7 +4,7 @@ import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import Slider from "react-slick";
 
-import axios from "axios";
+import apiClient from "../api/client";
 
 import Cards from "./Cards";
 function Freebook() {
@@ -12,12 +12,9 @@ function Freebook() {
   useEffect(() => {
     const getBook = async () => {
       try {
-        const res = await axios.get(
-          "https://bookstoreapp-master.onrender.com/book",
-        );
+        const res = await apiClient.get("/book");
 
         const data = res.data.filter((data) => data.category === "Free");
-        console.log(data);
         setBook(data);
       } catch (error) {
         console.log(error);
@@ -75,7 +72,7 @@ function Freebook() {
         <div className="h-[500px]">
           <Slider {...settings} className="h-full">
             {book.map((item) => (
-              <div key={item.id} className="px-2 h-full">
+              <div key={item._id || item.id} className="px-2 h-full">
                 <div className="h-full">
                   <Cards item={item} />
                 </div>

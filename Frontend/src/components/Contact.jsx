@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import axios from "axios";
+import apiClient from "../api/client";
 import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaClock } from "react-icons/fa";
 
 const ContactInfo = ({ icon: Icon, title, content }) => (
@@ -46,15 +46,7 @@ function Contact() {
 
   const onSubmit = async (data) => {
     try {
-      const response = await axios.post(
-        "https://bookstoreapp-master.onrender.com/contact",
-        data,
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      const response = await apiClient.post("/contact", data);
 
       if (response.data) {
         toast.success("Message sent successfully! We'll get back to you soon.");

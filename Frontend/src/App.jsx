@@ -14,6 +14,8 @@ import Login from "./components/Login";
 import Dashboard from "./components/Dashboard/Dashboard";
 import SearchResults from "./components/SearchResults";
 import Checkout from "./components/Checkout";
+import OrderDetails from "./components/OrderDetails";
+import ResetPassword from "./components/ResetPassword";
 
 import ChatInterface from "./components/Chat/ChatInterface";
 import ChatButton from "./components/Chat/ChatButton.jsx";
@@ -35,10 +37,19 @@ function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/search" element={<SearchResults />} />
           <Route path="/cart" element={<Cart />} />
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={<Login isPage />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route 
             path="/checkout" 
             element={authUser ? <Checkout /> : <Navigate to="/login" state={{ from: '/checkout' }} />} 
+          />
+          <Route
+            path="/order-success/:orderId"
+            element={authUser ? <OrderDetails /> : <Navigate to="/login" />}
+          />
+          <Route
+            path="/orders/:orderId"
+            element={authUser ? <OrderDetails /> : <Navigate to="/login" />}
           />
          
           <Route

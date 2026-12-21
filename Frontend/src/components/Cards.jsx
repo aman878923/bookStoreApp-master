@@ -1,14 +1,24 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
 
 function Cards({ item }) {
-  const { addToCart } = useAuth();
+  const { authUser, addToCart } = useAuth();
+  const navigate = useNavigate();
 
-  const handleAddToCart = () => {
-    addToCart(item._id);
-    toast.success("Item added to cart");
+  const handleAddToCart = async () => {
+    if (!authUser) {
+      toast.error("Please login to add items to the cart");
+      navigate("/login");
+      return;
+    }
+    try {
+      await addToCart(item._id);
+      toast.success("Item added to cart");
+    } catch {
+      toast.error("Failed to add item to cart");
+    }
   };
 
   return (

@@ -1,30 +1,63 @@
-import jwt from "jsonwebtoken";
+import { verifyToken } from "../utils/jwt.js";
+import { extractBearerToken } from "../utils/authHeader.js";
+import User from "../model/user.model.js";
 
 export const authenticateJWT = (req, res, next) => {
-  console.log('Headers:', req.headers);
-  const authHeader = req.headers.authorization;
-  console.log('Auth header:', authHeader);
+  const token = extractBearerToken(req.headers.authorization);
 
-  if (!authHeader /* || !authHeader.startsWith("Bearer ") */) {
-      return res.status(401).json({
-          success: false,
-          message: "No token provided"
-      });
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      message: "No token provided",
+    });
   }
 
-  const token = authHeader.split(" ")[1];
-  console.log('Extracted token:', token);
-
   try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      console.log('Decoded token:', decoded);
-      req.user = decoded;
-      next();
-  } catch (error) {
-      console.error('Token verification failed:', error);
+    const decoded = verifyToken(token);
+    if (!decoded?.id) {
       return res.status(401).json({
-          success: false,
-          message: "Invalid token"
+        success: false,
+        message: "Invalid token",
       });
+    }
+    req.user = {
+      id: String(decoded.id),
+      email: decoded.email,
+      fullname: decoded.fullname,
+      role: decoded.role || "user",
+    };
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid token",
+    });
+  }
+};
+
+export const requireAdmin = async (req, res, next) => {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    const user = await User.findById(req.user.id).select("role");
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Admin access required",
+      });
+    }
+
+    req.user.role = user.role;
+    next();
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Authorization check failed",
+    });
   }
 };

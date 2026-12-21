@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
+import apiClient from "../api/client";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthProvider";
 
@@ -17,10 +17,10 @@ const Recommendations = () => {
 
       try {
         setLoading(true);
-        const response = await axios.get(
-          `https://bookstoreapp-master.onrender.com/api/recommendations/${authUser._id}`
+        const response = await apiClient.get(
+          `/api/recommendations/${authUser._id}`
         );
-        setRecommendations(response.data.recommendations);
+        setRecommendations(response.data.recommendations || []);
       } catch (error) {
         console.error("Error fetching recommendations:", error);
       } finally {
@@ -64,7 +64,7 @@ const Recommendations = () => {
         <p className="text-lg text-gray-700 mb-4">
           Browse our collection to help us understand your reading preferences
         </p>
-        <Link to="/books" className="inline-block px-6 py-3 bg-pink-500 text-white font-medium rounded-lg hover:bg-pink-600 transition-all duration-300 transform hover:scale-105 shadow-md">
+        <Link to="/course" className="inline-block px-6 py-3 bg-pink-500 text-white font-medium rounded-lg hover:bg-pink-600 transition-all duration-300 transform hover:scale-105 shadow-md">
           Explore Books
         </Link>
       </div>
@@ -92,8 +92,8 @@ const Recommendations = () => {
           >
             <div className="relative group">
               <img
-                src={book.image || "/default-book-cover.jpg"}
-                alt={book.title}
+                src={book.image || "/Banner.png"}
+                alt={book.name || book.title}
                 className="w-full h-60 object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <div className="absolute top-0 inset-x-0 h-full bg-gradient-to-b from-transparent to-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -105,10 +105,10 @@ const Recommendations = () => {
             </div>
             <div className="p-5">
               <h3 className="font-bold text-gray-800 mb-2 line-clamp-1 text-lg">
-                {book.title}
+                {book.name || book.title}
               </h3>
               <p className="text-sm text-gray-600 mb-4 line-clamp-1 italic">
-                by {book.author}
+                {book.category || book.title}
               </p>
               <Link
                 to={`/buy/${book._id}`}

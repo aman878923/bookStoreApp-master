@@ -2,12 +2,13 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
-import axios from "axios";
+import apiClient from "../api/client";
 
 const Checkout = () => {
   const navigate = useNavigate();
   const { authUser, cartItems, clearCart } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderCompleted, setOrderCompleted] = useState(false);
   const [shippingAddress, setShippingAddress] = useState({
     street: "",
     city: "",
@@ -17,16 +18,18 @@ const Checkout = () => {
   });
   const [paymentMethod, setPaymentMethod] = useState("credit_card");
 
+  const validCartItems = (cartItems || []).filter((item) => item?.bookId);
+
   useEffect(() => {
-    if (!authUser || !cartItems?.length) {
+    if (!orderCompleted && (!authUser || !validCartItems.length)) {
       navigate("/cart");
     }
-  }, [authUser, cartItems, navigate]);
+  }, [authUser, validCartItems.length, orderCompleted, navigate]);
 
   const calculateTotal = () => {
     return (
-      cartItems?.reduce(
-        (total, item) => total + item.bookId.price * item.quantity,
+      validCartItems.reduce(
+        (total, item) => total + Number(item.bookId?.price || 0) * Number(item.quantity || 0),
         0
       ) || 0
     );
@@ -34,47 +37,42 @@ const Checkout = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || !validCartItems.length) return;
 
     setIsSubmitting(true);
     try {
-        const orderItems = cartItems.map(item => ({
-            book: item.bookId._id,
-            quantity: item.quantity,
-            price: item.bookId.price
-        }));
+      const orderItems = validCartItems.map((item) => ({
+        book: item.bookId._id,
+        quantity: item.quantity,
+      }));
 
-        const response = await fetch("https://bookstoreapp-master.onrender.com/order/create", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${localStorage.getItem("Token")}`,
-            },
-            body: JSON.stringify({
-                books: orderItems,
-                shippingAddress,
-                paymentMethod,
-                totalAmount: calculateTotal()
-            }),
-        });
+      const { data } = await apiClient.post("/order/create", {
+        books: orderItems,
+        shippingAddress,
+        paymentMethod,
+      });
 
-        const data = await response.json();
-        if (data.success) {
-            await clearCart();
-            toast.success('Order placed successfully!');
-            navigate(`/order-success/${data.order._id}`);
-        }
+      if (!data?.success) {
+        toast.error(data?.message || "Failed to create order");
+        return;
+      }
+
+      setOrderCompleted(true);
+      await clearCart();
+      toast.success("Order placed successfully!");
+      navigate(`/order-success/${data.order._id}`);
     } catch (error) {
-        toast.error('Error creating order');
-        console.error("Order creation failed:", error);
+      setOrderCompleted(false);
+      toast.error(error.response?.data?.message || "Error creating order");
+      console.error("Order creation failed:", error);
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
-};
+  };
 
 
   return (
-    <div className="max-w-4xl mx-auto p-6">
+    <div className="max-w-4xl mx-auto p-6 pt-24">
       <h2 className="text-2xl font-bold mb-6">Checkout</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="bg-white p-6 rounded-lg shadow dark:bg-gray-800">
@@ -121,7 +119,7 @@ const Checkout = () => {
         <div className="bg-white p-6 rounded-lg shadow dark:bg-gray-800">
           <h3 className="text-xl font-semibold mb-4">Order Summary</h3>
           <div className="space-y-2">
-            {cartItems?.map((item) => (
+            {validCartItems.map((item) => (
               <div
                 key={item.bookId._id}
                 className="flex justify-between items-center py-2"
@@ -132,7 +130,7 @@ const Checkout = () => {
                     Quantity: {item.quantity}
                   </p>
                 </div>
-                <span>${(item.bookId.price * item.quantity).toFixed(2)}</span>
+                <span>${(Number(item.bookId.price) * Number(item.quantity)).toFixed(2)}</span>
               </div>
             ))}
             <div className="border-t pt-4 mt-4">
@@ -147,7 +145,7 @@ const Checkout = () => {
         <button
           type="submit"
           className={`btn btn-primary w-full ${isSubmitting ? "loading" : ""}`}
-          disabled={isSubmitting || !cartItems?.length}
+          disabled={isSubmitting || !validCartItems.length}
         >
           {isSubmitting ? "Processing..." : "Place Order"}
         </button>

@@ -19,7 +19,7 @@ const CartItem = ({ item, onQuantityChange, onRemove, loading }) => (
         {item.bookId.name}
       </h3>
       <p className="text-gray-600 dark:text-gray-400 text-sm">
-        {item.bookId.author}
+        {item.bookId.category || item.bookId.title}
       </p>
       <p className="text-pink-600 dark:text-pink-400 font-bold text-lg">
         ${item.bookId.price}
@@ -149,14 +149,15 @@ const CartSummary = ({ total, onClear, loading, itemCount }) => (
 );
 
 const Cart = () => {
-  const { authUser, cartItems, addToCart, removeFromCart, clearCart, loading } =
+  const { authUser, cartItems, updateCartQuantity, removeFromCart, clearCart, loading } =
     useAuth();
   const [total, setTotal] = useState(0);
+  const validCartItems = (cartItems || []).filter((item) => item?.bookId);
 
   useEffect(() => {
-    if (cartItems?.length) {
-      const newTotal = cartItems.reduce(
-        (sum, item) => sum + Number(item.bookId.price) * Number(item.quantity),
+    if (validCartItems.length) {
+      const newTotal = validCartItems.reduce(
+        (sum, item) => sum + Number(item.bookId?.price || 0) * Number(item.quantity || 0),
         0
       );
       setTotal(newTotal);
@@ -168,7 +169,7 @@ const Cart = () => {
   const handleQuantityChange = async (bookId, newQuantity) => {
     if (newQuantity < 1) return;
     try {
-      await addToCart(bookId, newQuantity);
+      await updateCartQuantity(bookId, newQuantity);
       toast.success("Cart updated");
     } catch (error) {
       toast.error("Failed to update cart");
@@ -215,7 +216,7 @@ const Cart = () => {
           Shopping Cart
         </h1>
 
-        {!cartItems?.length ? (
+        {!validCartItems.length ? (
           <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-gray-100 dark:border-gray-700">
             <div className="max-w-md mx-auto space-y-6">
               <svg
@@ -248,7 +249,7 @@ const Cart = () => {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
-              {cartItems.map((item) => (
+              {validCartItems.map((item) => (
                 <CartItem
                   key={item.bookId._id}
                   item={item}
@@ -263,7 +264,7 @@ const Cart = () => {
                 total={total}
                 onClear={handleClearCart}
                 loading={loading}
-                itemCount={cartItems.length}
+                itemCount={validCartItems.length}
               />
             </div>
           </div>

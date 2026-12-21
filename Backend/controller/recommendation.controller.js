@@ -1,20 +1,42 @@
+import mongoose from "mongoose";
 import Book from "../model/book.model.js";
 import UserActivity from "../model/userActivity.model.js";
 
+const getPopularBooks = async (excludeIds = [], limit = 10) => {
+  const objectIds = excludeIds
+    .filter((id) => mongoose.isValidObjectId(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
+
+  const pipeline = [];
+  if (objectIds.length > 0) {
+    pipeline.push({ $match: { _id: { $nin: objectIds } } });
+  }
+  pipeline.push(
+    { $addFields: { reviewCount: { $size: { $ifNull: ["$reviews", []] } } } },
+    { $sort: { reviewCount: -1, _id: 1 } },
+    { $limit: limit }
+  );
+  return Book.aggregate(pipeline);
+};
+
 export const getRecommendations = async (req, res) => {
   try {
-    const { userId } = req.params;
+    const userId = req.user.id;
+    if (req.params.userId && req.params.userId !== userId) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to access recommendations for this user",
+      });
+    }
     
-    // 1. Get user's genre preferences based on activities
+    // 1. Get user's category preferences based on activities
     const userActivities = await UserActivity.find({ userId })
-      .populate('bookId', 'genre')
+      .populate('bookId', 'category')
       .sort('-timestamp');
     
     if (userActivities.length === 0) {
       // If no activities, return popular books
-      const popularBooks = await Book.find({})
-        .sort('-reviews.length')
-        .limit(10);
+      const popularBooks = await getPopularBooks([], 10);
       return res.status(200).json({
         success: true,
         recommendations: popularBooks,
@@ -22,11 +44,11 @@ export const getRecommendations = async (req, res) => {
       });
     }
     
-    // 2. Calculate genre preferences
-    const genreCount = {};
+    // 2. Calculate category preferences
+    const categoryCount = {};
     userActivities.forEach(activity => {
-      if (activity.bookId && activity.bookId.genre) {
-        const genre = activity.bookId.genre;
+      if (activity.bookId && activity.bookId.category) {
+        const category = activity.bookId.category;
         
         // Weight different activities
         let weight = 1;
@@ -37,33 +59,42 @@ export const getRecommendations = async (req, res) => {
         // Add rating bonus if available
         if (activity.rating) weight += activity.rating;
         
-        genreCount[genre] = (genreCount[genre] || 0) + weight;
+        categoryCount[category] = (categoryCount[category] || 0) + weight;
       }
     });
     
-    // 3. Sort genres by preference
-    const preferredGenres = Object.entries(genreCount)
+    // 3. Sort categories by preference
+    const preferredCategories = Object.entries(categoryCount)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(entry => entry[0]);
     
-    // 4. Get books from preferred genres that user hasn't interacted with
-    const userBookIds = userActivities.map(activity => 
-      activity.bookId ? activity.bookId._id.toString() : null
-    ).filter(id => id !== null);
+    // 4. Get books from preferred categories that user hasn't interacted with
+    const userBookIds = [
+      ...new Set(
+        userActivities
+          .map(activity => activity.bookId ? activity.bookId._id.toString() : null)
+          .filter(id => id !== null)
+      )
+    ];
     
-    const recommendations = await Book.find({
-      genre: { $in: preferredGenres },
-      _id: { $nin: userBookIds }
-    }).limit(10);
+    const recommendations = preferredCategories.length > 0
+      ? await Book.find({
+          category: { $in: preferredCategories },
+          _id: { $nin: userBookIds }
+        }).limit(10)
+      : [];
     
-    // 5. If not enough recommendations, add some popular books
+    // 5. If not enough recommendations, add some popular books without duplicates
     if (recommendations.length < 5) {
-      const popularBooks = await Book.find({
-        _id: { $nin: userBookIds }
-      })
-      .sort('-reviews.length')
-      .limit(10 - recommendations.length);
+      const excludeIds = [
+        ...userBookIds,
+        ...recommendations.map((book) => book._id.toString())
+      ];
+      const popularBooks = await getPopularBooks(
+        excludeIds,
+        10 - recommendations.length
+      );
       
       recommendations.push(...popularBooks);
     }
@@ -71,7 +102,7 @@ export const getRecommendations = async (req, res) => {
     res.status(200).json({
       success: true,
       recommendations,
-      preferredGenres,
+      preferredCategories,
       type: "personalized"
     });
   } catch (error) {

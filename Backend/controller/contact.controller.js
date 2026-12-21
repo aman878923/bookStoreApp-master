@@ -1,21 +1,7 @@
-import nodemailer from "nodemailer";
-import dotenv from "dotenv";
+import { transporter } from "../config/nodemailer.js";
+import { escapeHtml } from "../utils/sanitize.js";
 
-dotenv.config();
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  host: "smtp.gmail.com",
-  port: 587,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-  secure: false,
-  tls: {
-    rejectUnauthorized: false,
-  },
-});
+const stripHeaderBreaks = (value) => String(value ?? "").replace(/[\r\n]+/g, " ").trim();
 
 export const sendContactEmail = async (req, res) => {
   try {
@@ -34,20 +20,26 @@ export const sendContactEmail = async (req, res) => {
       });
     }
 
+    const safeSubject = stripHeaderBreaks(subject);
+    const safeName = escapeHtml(name.trim());
+    const safeEmail = escapeHtml(email.trim());
+    const safeOrderNumber = escapeHtml(orderNumber ? String(orderNumber).trim() : "N/A");
+    const safeMessageHtml = escapeHtml(message.trim()).replace(/\r?\n/g, "<br/>");
+
     const mailOptions = {
       from: process.env.EMAIL_USER,
       to: process.env.CONTACT_EMAIL || "aman.agarwal7385@gmail.com",
-      subject: `New Contact Form Submission: ${subject}`,
+      subject: `New Contact Form Submission: ${safeSubject}`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h2>New Contact Form Submission</h2>
-          <p><strong>Name:</strong> ${name}</p>
-          <p><strong>Email:</strong> ${email}</p>
-          <p><strong>Subject:</strong> ${subject}</p>
-          <p><strong>Order Number:</strong> ${orderNumber || "N/A"}</p>
+          <p><strong>Name:</strong> ${safeName}</p>
+          <p><strong>Email:</strong> ${safeEmail}</p>
+          <p><strong>Subject:</strong> ${escapeHtml(safeSubject)}</p>
+          <p><strong>Order Number:</strong> ${safeOrderNumber}</p>
           <p><strong>Message:</strong></p>
           <div style="background: #f9f9f9; padding: 15px;">
-            ${message}
+            ${safeMessageHtml}
           </div>
         </div>
       `,
@@ -77,17 +69,18 @@ export const sendWelcomeEmail = async (req, res) => {
     }
 
     const signupLink = `${process.env.FRONTEND_URL}/signup`;
+    const safeSignupLink = escapeHtml(signupLink);
 
     const mailOptions = {
       from: process.env.EMAIL_USER,
-      to: email,
+      to: stripHeaderBreaks(email),
       subject: "Welcome to BookStore - Start Your Reading Journey!",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <h2 style="color: #ec4899;">Welcome to BookStore!</h2>
           <p>We're excited to have you join our community of book lovers!</p>
           <div style="text-align: center; margin: 30px 0;">
-            <a href="${signupLink}" 
+            <a href="${safeSignupLink}" 
                style="background-color: #ec4899; 
                       color: white; 
                       padding: 12px 24px; 
@@ -98,7 +91,7 @@ export const sendWelcomeEmail = async (req, res) => {
             </a>
           </div>
           <p>If the button doesn't work, copy this link:</p>
-          <p style="color: #666;">${signupLink}</p>
+          <p style="color: #666;">${safeSignupLink}</p>
           <p>Happy Reading!<br>The BookStore Team</p>
         </div>
       `,
@@ -118,5 +111,3 @@ export const sendWelcomeEmail = async (req, res) => {
     });
   }
 };
-
-// https://12dwqxjg-5173.inc1.devtunnels.ms/

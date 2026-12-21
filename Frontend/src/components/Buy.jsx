@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import apiClient from "../api/client";
 import {
   FaStar,
   FaShoppingCart,
@@ -26,9 +26,7 @@ function Buy() {
   const fetchBook = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await axios.get(
-        `https://bookstoreapp-master.onrender.com/book/${id}`
-      );
+      const response = await apiClient.get(`/book/${id}`);
       setBook(response.data);
     } catch (error) {
       console.error("Error fetching book:", error);
@@ -55,19 +53,10 @@ function Buy() {
     }
 
     try {
-      const token = localStorage.getItem("Token");
-      const response = await axios.post(
-        `https://bookstoreapp-master.onrender.com/book/${id}/reviews`,
-        {
-          userId: authUser._id,
-          username: authUser.fullname,
-          rating,
-          review,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
+      const response = await apiClient.post(`/book/${id}/reviews`, {
+        rating,
+        review,
+      });
 
       if (response.data) {
         toast.success("Review submitted successfully");
@@ -82,21 +71,10 @@ function Buy() {
 
   const handleEditReview = async (reviewId) => {
     try {
-      const token = localStorage.getItem("Token");
-      const response = await axios.put(
-        `https://bookstoreapp-master.onrender.com/book/${id}/reviews/${reviewId}`,
-        {
-          userId: authUser._id,
-          rating,
-          review,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("Token")}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      const response = await apiClient.put(`/book/${id}/reviews/${reviewId}`, {
+        rating,
+        review,
+      });
 
       if (response.data) {
         toast.success("Review updated successfully");
@@ -113,14 +91,8 @@ function Buy() {
 
   const handleDeleteReview = async (reviewId) => {
     try {
-      const response = await axios.delete(
-        `https://bookstoreapp-master.onrender.com/book/${id}/reviews/${reviewId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("Token")}`,
-          },
-          data: { userId: authUser._id },
-        }
+      const response = await apiClient.delete(
+        `/book/${id}/reviews/${reviewId}`
       );
 
       if (response.data) {
@@ -131,14 +103,18 @@ function Buy() {
       toast.error("Failed to delete review");
     }
   };
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (!authUser) {
       toast.error("Please login to add items to the cart");
       navigate("/login");
       return;
     }
-    addToCart(book._id, quantity);
-    toast.success("Item added to cart");
+    try {
+      await addToCart(book._id, quantity);
+      toast.success("Item added to cart");
+    } catch {
+      toast.error("Failed to add item to cart");
+    }
   };
 
   const calculateAverageRating = () => {

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
 const Sidebar = ({ activeSection, setActiveSection }) => {
-  const { authUser, setAuthUser } = useAuth();
+  const { handleLogout: authLogout } = useAuth();
   const navigate = useNavigate();
 
   const menuItems = [
@@ -15,9 +15,7 @@ const Sidebar = ({ activeSection, setActiveSection }) => {
   ];
 
   const handleLogout = () => {
-    localStorage.removeItem('Token');
-    localStorage.removeItem('Users');
-    setAuthUser(null);
+    authLogout();
     toast.success('Logged out successfully');
     navigate('/');
   };

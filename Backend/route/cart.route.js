@@ -2,6 +2,7 @@ import express from "express";
 import { 
   addToCart, 
   getCart, 
+  updateCartQuantity,
   removeFromCart, 
   clearCart 
 } from "../controller/cart.controller.js";
@@ -11,6 +12,9 @@ const router = express.Router();
 
 // Add item to cart
 router.post("/add", authenticateJWT, addToCart);
+
+// Update item quantity
+router.put("/update", authenticateJWT, updateCartQuantity);
 
 // Get user's cart
 router.get("/:userId", authenticateJWT, getCart);
