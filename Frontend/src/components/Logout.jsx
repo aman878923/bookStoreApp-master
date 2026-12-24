@@ -11,10 +11,10 @@ function Logout() {
   const handleLogout = () => {
     try {
       authLogout();
-      toast.success("Logged out successfully");
+      toast.success("Signed out successfully");
       navigate("/");
     } catch (error) {
-      toast.error("Failed to log out");
+      toast.error("Failed to sign out");
     }
   };
 
@@ -22,10 +22,10 @@ function Logout() {
     <button
       type="button"
       onClick={handleLogout}
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200/70 dark:border-red-500/20 transition-colors"
+      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium text-stone-700 dark:text-stone-300 border border-line dark:border-[#38322C] hover:border-clay-500 hover:text-clay-600 dark:hover:border-clay-400 dark:hover:text-clay-400 transition-colors"
     >
-      <FaSignOutAlt className="h-3.5 w-3.5" />
-      <span>Logout</span>
+      <FaSignOutAlt className="h-3 w-3" />
+      <span>Sign out</span>
     </button>
   );
 }

@@ -9,40 +9,35 @@ function SearchResults() {
   const { results = [], searchTerm = "" } = location.state || {};
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900">
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-          <div>
-            <Link
-              to="/course"
-              className="text-sm font-medium text-pink-600 dark:text-pink-400 hover:underline inline-block mb-2"
-            >
-              ← Back to Books
-            </Link>
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-              Search Results{searchTerm ? ` for “${searchTerm}”` : ""}
-            </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              {results.length} {results.length === 1 ? "book" : "books"} found
-            </p>
-          </div>
+    <div className="min-h-screen flex flex-col bg-paper dark:bg-espresso">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-20">
+        <div className="mb-10 pb-6 border-b border-line dark:border-line-dark">
+          <Link
+            to="/course"
+            className="text-sm font-medium text-clay-600 dark:text-clay-400 hover:underline inline-block mb-3"
+          >
+            ← Back to Catalog
+          </Link>
+          <h1 className="font-display text-3xl sm:text-4xl font-medium text-ink dark:text-[#F4EFE8]">
+            Search Results{searchTerm ? ` for “${searchTerm}”` : ""}
+          </h1>
+          <p className="text-sm text-stone-600 dark:text-stone-400 mt-1.5 tabular-nums">
+            {results.length} {results.length === 1 ? "book" : "books"} found
+          </p>
         </div>
 
         {!results || results.length === 0 ? (
-          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-12 text-center shadow-sm">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-pink-50 dark:bg-pink-500/10 flex items-center justify-center text-pink-500">
-              <FaSearch className="w-6 h-6" />
+          <div className="surface-card p-12 text-center max-w-xl mx-auto">
+            <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-parchment dark:bg-umber-soft flex items-center justify-center text-clay-500 dark:text-clay-400">
+              <FaSearch className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+            <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8] mb-2">
               No books matched your search
             </h2>
-            <p className="text-slate-600 dark:text-slate-400 mb-6">
-              Try a shorter keyword or browse our full collection by category.
+            <p className="text-sm text-stone-600 dark:text-stone-400 mb-6">
+              Try a shorter keyword or browse the full collection by category.
             </p>
-            <Link
-              to="/course"
-              className="inline-block px-7 py-3 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full text-sm font-semibold hover:opacity-95 transition-opacity"
-            >
+            <Link to="/course" className="btn-primary">
               Browse All Books
             </Link>
           </div>

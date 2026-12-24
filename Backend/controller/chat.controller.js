@@ -63,7 +63,7 @@ export const sendMessage = async (req, res) => {
         const priorHistory = session.messages.slice(-10);
 
         const [catalogBooks, userOrders] = await Promise.all([
-            Book.find().select("name title category price").limit(25).lean(),
+            Book.find().select("name author title category price stock").limit(25).lean(),
             Order.find({ user: userId })
                 .sort({ createdAt: -1 })
                 .limit(5)

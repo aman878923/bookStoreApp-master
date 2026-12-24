@@ -1,141 +1,132 @@
-import React, { useState, useEffect } from 'react';
-import toast from 'react-hot-toast';
-import apiClient from '../../api/client';
-import { useAuth } from '../../context/AuthProvider';
+import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
+import apiClient from "../../api/client";
+import { useAuth } from "../../context/AuthProvider";
 
 const Profile = ({ user }) => {
   const { setAuthUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
-  const [fullname, setFullname] = useState(user?.fullname || '');
-  const [profileImage, setProfileImage] = useState(user?.profileImage || '');
+  const [fullname, setFullname] = useState(user?.fullname || "");
+  const [profileImage, setProfileImage] = useState(user?.profileImage || "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setFullname(user?.fullname || '');
-    setProfileImage(user?.profileImage || '');
+    setFullname(user?.fullname || "");
+    setProfileImage(user?.profileImage || "");
   }, [user]);
 
   const handleSave = async (e) => {
     e.preventDefault();
     if (!fullname.trim() || fullname.trim().length < 2) {
-      toast.error('Full name must be at least 2 characters');
+      toast.error("Full name must be at least 2 characters");
       return;
     }
 
     try {
       setSaving(true);
-      const { data } = await apiClient.put('/user/profile', {
+      const { data } = await apiClient.put("/user/profile", {
         fullname: fullname.trim(),
         profileImage: profileImage.trim(),
       });
 
       if (data?.success && data.user) {
-        localStorage.setItem('Users', JSON.stringify(data.user));
+        localStorage.setItem("Users", JSON.stringify(data.user));
         setAuthUser(data.user);
         setIsEditing(false);
-        toast.success('Profile updated successfully');
+        toast.success("Profile updated");
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to update profile');
+      toast.error(error.response?.data?.message || "Failed to update profile");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold dark:text-white">Profile</h2>
-      <form onSubmit={handleSave} className="flex flex-col md:flex-row gap-8">
-        {/* Profile Image Section */}
-        <div className="md:w-1/3">
-          <div className="aspect-square w-full max-w-[250px] mx-auto bg-gradient-to-r from-pink-500 to-purple-600 rounded-full overflow-hidden flex items-center justify-center text-white text-6xl font-bold">
-            {profileImage ? (
-              <img
-                src={profileImage}
-                alt="Profile"
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span>{user?.fullname?.charAt(0)?.toUpperCase() || 'U'}</span>
-            )}
-          </div>
-          {isEditing && (
-            <div className="mt-4">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Photo URL
-              </label>
-              <input
-                type="url"
-                value={profileImage}
-                onChange={(e) => setProfileImage(e.target.value)}
-                placeholder="https://example.com/avatar.jpg"
-                className="w-full px-3 py-2 rounded-lg border dark:bg-slate-700 dark:border-slate-600 text-sm"
-              />
-            </div>
+    <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+      <div className="md:col-span-4 space-y-4">
+        <div className="aspect-square w-full max-w-[180px] mx-auto md:mx-0 rounded-full overflow-hidden bg-parchment dark:bg-umber-soft border border-line dark:border-[#38322C] flex items-center justify-center font-display text-5xl font-medium text-clay-600 dark:text-clay-400">
+          {profileImage ? (
+            <img
+              src={profileImage}
+              alt="Profile"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <span>{user?.fullname?.charAt(0)?.toUpperCase() || "U"}</span>
           )}
         </div>
+        {isEditing && (
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+              Photo URL
+            </label>
+            <input
+              type="url"
+              value={profileImage}
+              onChange={(e) => setProfileImage(e.target.value)}
+              placeholder="https://example.com/avatar.jpg"
+              className="input-editorial"
+            />
+          </div>
+        )}
+      </div>
 
-        {/* Profile Info Section */}
-        <div className="md:w-2/3 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Full Name
-            </label>
-            <input
-              type="text"
-              value={fullname}
-              onChange={(e) => setFullname(e.target.value)}
-              className="w-full px-4 py-2 rounded-lg border dark:bg-slate-700 dark:border-slate-600"
-              readOnly={!isEditing}
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              value={user?.email || ''}
-              className="w-full px-4 py-2 rounded-lg border bg-gray-50 dark:bg-slate-700/60 dark:border-slate-600"
-              readOnly
-            />
-          </div>
-          <div className="flex gap-3">
-            {isEditing ? (
-              <>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-6 py-2 bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition-colors disabled:opacity-50"
-                >
-                  {saving ? 'Saving...' : 'Save Changes'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFullname(user?.fullname || '');
-                    setProfileImage(user?.profileImage || '');
-                    setIsEditing(false);
-                  }}
-                  className="px-6 py-2 bg-gray-200 dark:bg-slate-600 text-gray-800 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-slate-500 transition-colors"
-                >
-                  Cancel
-                </button>
-              </>
-            ) : (
+      <div className="md:col-span-8 space-y-5">
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+            Full Name
+          </label>
+          <input
+            type="text"
+            value={fullname}
+            onChange={(e) => setFullname(e.target.value)}
+            className={`input-editorial ${!isEditing ? "bg-parchment/50 dark:bg-espresso/30" : ""}`}
+            readOnly={!isEditing}
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+            Email Address
+          </label>
+          <input
+            type="email"
+            value={user?.email || ""}
+            className="input-editorial bg-parchment/50 dark:bg-espresso/30 text-stone-500"
+            readOnly
+          />
+        </div>
+        <div className="flex gap-3 pt-2">
+          {isEditing ? (
+            <>
+              <button type="submit" disabled={saving} className="btn-primary">
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
               <button
                 type="button"
-                onClick={() => setIsEditing(true)}
-                className="px-6 py-2 bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition-colors"
+                onClick={() => {
+                  setFullname(user?.fullname || "");
+                  setProfileImage(user?.profileImage || "");
+                  setIsEditing(false);
+                }}
+                className="btn-secondary"
               >
-                Edit Profile
+                Cancel
               </button>
-            )}
-          </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="btn-primary"
+            >
+              Edit Profile
+            </button>
+          )}
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 };
 

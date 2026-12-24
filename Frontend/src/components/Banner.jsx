@@ -1,7 +1,7 @@
-// Frontend/src/components/Banner.jsx
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import { FaArrowRight } from "react-icons/fa";
 import apiClient from "../api/client";
 
 function Banner() {
@@ -11,28 +11,22 @@ function Banner() {
 
   const handleGetStarted = async (e) => {
     e.preventDefault();
-    if (!email) {
+    const trimmed = email.trim();
+    if (!trimmed) {
       toast.error("Please enter your email");
       return;
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       toast.error("Please enter a valid email address");
       return;
     }
 
     setIsLoading(true);
     try {
-      // Send welcome email
-      await apiClient.post("/contact/welcome-email", {
-        email: email
-      });
-
-      // Navigate to signup page with email
-      navigate("/signup", { state: { email } });
-      toast.success("Welcome email sent! Please check your inbox.");
+      await apiClient.post("/contact/welcome-email", { email: trimmed });
+      navigate("/signup", { state: { email: trimmed } });
+      toast.success("Welcome note sent! Check your inbox.");
     } catch (error) {
       console.error("Error:", error);
       toast.error("Something went wrong. Please try again.");
@@ -42,89 +36,71 @@ function Banner() {
   };
 
   return (
-    <div className="relative overflow-hidden bg-gradient-to-b from-white to-pink-50 dark:from-gray-900 dark:to-gray-800">
-      <div className="absolute inset-0">
-        <div className="absolute inset-0 bg-gradient-to-r from-pink-100/30 to-purple-100/30 dark:from-pink-900/30 dark:to-purple-900/30"></div>
-      </div>
-      
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16 md:pt-36 md:pb-24">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-12">
-          {/* Left Content */}
-          <div className="w-full md:w-1/2 space-y-8 text-center md:text-left">
-            <div className="space-y-4">
-              <h1 className="text-4xl md:text-6xl font-bold leading-tight bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">
-                Welcome to Our Book Store
-              </h1>
-              <h2 className="text-2xl md:text-4xl font-semibold text-gray-800 dark:text-gray-200">
-                Learn Something New Everyday!
-              </h2>
-            </div>
-            
-            <p className="text-gray-600 dark:text-gray-300 text-lg md:text-xl max-w-xl leading-relaxed">
-              Discover a world of knowledge with our extensive collection of books. 
-              Start your learning journey today and unlock new possibilities.
+    <section className="relative bg-paper dark:bg-espresso pt-28 pb-20 lg:pt-36 lg:pb-28 border-b border-line dark:border-line-dark">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          {/* Editorial Copy */}
+          <div className="lg:col-span-6 space-y-7">
+            <p className="eyebrow">Independent Online Bookshop</p>
+
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-medium text-ink dark:text-[#F4EFE8] leading-[1.08] tracking-[-0.025em]">
+              Stories worth keeping on your shelf.
+            </h1>
+
+            <p className="text-stone-600 dark:text-stone-400 text-base sm:text-lg leading-relaxed max-w-xl">
+              Discover literary fiction, enduring classics, and essential technical handbooks—thoughtfully shipped with personalized picks and a live reading assistant.
             </p>
 
-            <form onSubmit={handleGetStarted} className="space-y-6 max-w-md">
-              <div className="group relative">
-                <div className="flex items-center p-2 border-2 rounded-xl dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm hover:border-pink-500 dark:hover:border-pink-400 transition-all duration-300 focus-within:border-pink-500 dark:focus-within:border-pink-400 focus-within:ring-2 focus-within:ring-pink-500/20">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 16 16"
-                    fill="currentColor"
-                    className="w-5 h-5 text-gray-400 group-hover:text-pink-500 dark:group-hover:text-pink-400 transition-colors duration-300 mx-2"
-                  >
-                    <path d="M2.5 3A1.5 1.5 0 0 0 1 4.5v.793c.026.009.051.02.076.032L7.674 8.51c.206.1.446.1.652 0l6.598-3.185A.755.755 0 0 1 15 5.293V4.5A1.5 1.5 0 0 0 13.5 3h-11Z" />
-                    <path d="M15 6.954 8.978 9.86a2.25 2.25 0 0 1-1.956 0L1 6.954V11.5A1.5 1.5 0 0 0 2.5 13h11a1.5 1.5 0 0 0 1.5-1.5V6.954Z" />
-                  </svg>
-                  <input
-                    type="email"
-                    className="flex-1 p-2 bg-transparent outline-none text-gray-800 dark:text-white placeholder-gray-400"
-                    placeholder="Enter your email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
+            <form onSubmit={handleGetStarted} className="max-w-md space-y-3 pt-1">
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="email"
+                  aria-label="Email address"
+                  placeholder="Enter your email to begin"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input-editorial !rounded-full flex-1 !py-3 !px-5"
+                />
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="px-8 py-3.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white rounded-full shadow-lg hover:shadow-pink-500/25 transition-all duration-300 font-semibold disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="btn-accent !px-7 !py-3 shrink-0"
                 >
-                  {isLoading ? (
-                    <div className="flex items-center justify-center space-x-2">
-                      <div className="w-4 h-4 border-t-2 border-b-2 border-white rounded-full animate-spin"></div>
-                      <span>Processing...</span>
-                    </div>
-                  ) : (
-                    "Get Started"
-                  )}
+                  {isLoading ? "Sending..." : "Get Started"}
                 </button>
-                <Link
-                  to="/course"
-                  className="px-7 py-3.5 rounded-full border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 font-semibold hover:border-pink-400 hover:text-pink-600 dark:hover:text-pink-400 transition-colors"
-                >
-                  Explore Books
-                </Link>
               </div>
             </form>
+
+            <div className="flex flex-wrap items-center gap-6 pt-2">
+              <Link
+                to="/course"
+                className="inline-flex items-center gap-2 editorial-link"
+              >
+                <span>Browse the full catalog</span>
+                <FaArrowRight className="w-3 h-3" />
+              </Link>
+              <Link
+                to="/about"
+                className="text-sm font-medium text-stone-500 dark:text-stone-400 hover:text-ink dark:hover:text-[#F4EFE8] transition-colors"
+              >
+                Our story
+              </Link>
+            </div>
           </div>
 
-          {/* Right Content - Image */}
-          <div className="w-full md:w-1/2 transform transition-transform duration-500 hover:scale-105">
-            <div className="relative">
-              <div className="absolute -inset-1 bg-gradient-to-r from-pink-500 to-purple-600 rounded-2xl blur opacity-30 group-hover:opacity-40 transition duration-1000"></div>
+          {/* Editorial Hero Photograph */}
+          <div className="lg:col-span-6">
+            <div className="relative rounded-2xl overflow-hidden border border-line dark:border-line-dark shadow-lift dark:shadow-dark-lift bg-parchment dark:bg-umber">
               <img
-                src="/Banner.png"
-                alt="Banner illustration"
-                className="relative w-full max-w-xl mx-auto rounded-2xl shadow-2xl"
+                src="/hero-books.jpg"
+                alt="Curated stack of linen-bound books beside an espresso cup in warm morning light"
+                className="w-full h-auto aspect-[4/3] object-cover"
               />
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 

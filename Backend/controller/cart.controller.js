@@ -60,7 +60,7 @@ export const getCart = async (req, res) => {
   try {
     const cart = await Cart.findOne({ userId }).populate({
       path: 'items.bookId',
-      select: 'name title category price image'
+      select: 'name author isbn title category price image stock'
     });
 
     if (!cart) {

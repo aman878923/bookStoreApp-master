@@ -1,11 +1,20 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthProvider";
 import Sidebar from "./Sidebar";
 import Profile from "./Profile";
 import Orders from "./Orders";
 import Wishlist from "./Wishlist";
+import Addresses from "./Addresses";
 import Settings from "./Settings";
-import { useEffect } from "react";
+
+const SECTION_META = {
+  profile: { title: "Profile", desc: "Manage your name and reader photo." },
+  orders: { title: "Orders", desc: "Track recent purchases with live status updates." },
+  wishlist: { title: "Wishlist", desc: "Books saved for your next reading session." },
+  addresses: { title: "Addresses", desc: "Manage saved shipping addresses for faster checkout." },
+  settings: { title: "Settings", desc: "Preferences, appearance, and account security." },
+};
+
 const Dashboard = () => {
   const [activeSection, setActiveSection] = useState("profile");
   const { authUser } = useAuth();
@@ -19,8 +28,8 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-pink-500"></div>
+      <div className="min-h-screen flex items-center justify-center bg-paper dark:bg-espresso">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-line border-t-clay-500" />
       </div>
     );
   }
@@ -33,6 +42,8 @@ const Dashboard = () => {
         return <Orders />;
       case "wishlist":
         return <Wishlist />;
+      case "addresses":
+        return <Addresses />;
       case "settings":
         return <Settings />;
       default:
@@ -40,14 +51,16 @@ const Dashboard = () => {
     }
   };
 
+  const meta = SECTION_META[activeSection] || SECTION_META.profile;
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pt-28 pb-16">
+    <div className="min-h-screen bg-paper dark:bg-espresso pt-28 pb-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row gap-6">
-          <div className="md:w-1/4">
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 md:sticky md:top-28">
-              <div className="text-center mb-6">
-                <div className="w-24 h-24 mx-auto rounded-full overflow-hidden bg-gradient-to-r from-pink-500 to-purple-600 flex items-center justify-center text-white text-3xl font-bold shadow-md">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+          <aside className="md:col-span-3">
+            <div className="surface-card p-6 md:sticky md:top-28">
+              <div className="text-center pb-6 mb-5 border-b border-line dark:border-line-dark">
+                <div className="w-20 h-20 mx-auto rounded-full overflow-hidden bg-parchment dark:bg-umber-soft border border-line dark:border-[#38322C] flex items-center justify-center font-display text-2xl font-medium text-clay-600 dark:text-clay-400">
                   {authUser?.profileImage ? (
                     <img
                       src={authUser.profileImage}
@@ -58,23 +71,26 @@ const Dashboard = () => {
                     authUser?.fullname?.charAt(0)?.toUpperCase() || "U"
                   )}
                 </div>
-                <h2 className="mt-4 text-lg font-bold text-slate-900 dark:text-white truncate">
+                <h2 className="mt-3.5 font-display text-xl font-medium text-ink dark:text-[#F4EFE8] truncate">
                   {authUser?.fullname}
                 </h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">
                   {authUser?.email}
                 </p>
               </div>
               <Sidebar activeSection={activeSection} setActiveSection={setActiveSection} />
             </div>
-          </div>
+          </aside>
 
-          <div className="md:w-3/4">
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 sm:p-8">
-              <div className="border-b border-slate-200 dark:border-slate-700 pb-4 mb-6">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {activeSection.charAt(0).toUpperCase() + activeSection.slice(1)}
+          <div className="md:col-span-9">
+            <div className="surface-card p-6 sm:p-10">
+              <div className="border-b border-line dark:border-line-dark pb-5 mb-7">
+                <h1 className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8]">
+                  {meta.title}
                 </h1>
+                <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">
+                  {meta.desc}
+                </p>
               </div>
               {renderContent()}
             </div>
@@ -84,4 +100,5 @@ const Dashboard = () => {
     </div>
   );
 };
+
 export default Dashboard;

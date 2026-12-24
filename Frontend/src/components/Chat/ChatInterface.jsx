@@ -85,7 +85,7 @@ const renderMessageContent = (content) => {
 
 const QUICK_PROMPTS = [
   "Recommend a sci-fi book",
-  "Free programming books",
+  "Books under $15",
   "Best classics for beginners",
 ];
 
@@ -257,29 +257,27 @@ const ChatInterface = ({ onClose }) => {
     <div
       role="dialog"
       aria-label="Bookstore AI Assistant"
-      className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] sm:w-[400px] h-[min(600px,calc(100vh-6rem))] bg-white/95 dark:bg-slate-900/95 rounded-3xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 backdrop-blur-xl overflow-hidden"
+      className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] sm:w-[400px] h-[min(600px,calc(100vh-6rem))] bg-paper dark:bg-umber rounded-2xl shadow-lift dark:shadow-dark-lift flex flex-col border border-line dark:border-line-dark overflow-hidden"
     >
       {/* Header */}
-      <div className="px-4 py-3.5 bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 text-white flex justify-between items-center shadow-md gap-2">
+      <div className="px-4 py-3.5 bg-ink dark:bg-[#0F0D0B] text-paper flex justify-between items-center gap-2 border-b border-transparent dark:border-line-dark">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-              sessionId && sessionActive
-                ? "bg-emerald-300 animate-pulse ring-4 ring-emerald-300/25"
-                : "bg-amber-300"
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              sessionId && sessionActive ? "bg-sage-400" : "bg-clay-400"
             }`}
           />
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-bold leading-tight truncate">
-              Bookstore AI Assistant
+            <h3 className="font-display text-sm sm:text-base font-medium leading-tight truncate">
+              Reading Assistant
             </h3>
-            <p className="text-[11px] text-white/80 truncate">
+            <p className="text-[11px] text-stone-300 truncate">
               {loadingChat
                 ? "Connecting..."
                 : !sessionId || sessionError
                 ? "Offline"
                 : sessionActive
-                ? "Online · Catalog & order aware"
+                ? "Catalog & order aware"
                 : "Session ended"}
             </p>
           </div>
@@ -290,8 +288,8 @@ const ChatInterface = ({ onClose }) => {
             onClick={() => setShowHistory((prev) => !prev)}
             title="Chat history"
             aria-label="Toggle chat history"
-            className={`px-2 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
-              showHistory ? "bg-white/30" : "hover:bg-white/20"
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+              showHistory ? "bg-white/20" : "hover:bg-white/15"
             }`}
           >
             History
@@ -301,7 +299,7 @@ const ChatInterface = ({ onClose }) => {
             onClick={startNewSession}
             title="Start new chat"
             aria-label="Start new chat"
-            className="hover:bg-white/20 px-2 py-1.5 rounded-full text-[11px] font-medium transition-colors"
+            className="hover:bg-white/15 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors"
           >
             New
           </button>
@@ -309,11 +307,11 @@ const ChatInterface = ({ onClose }) => {
             type="button"
             onClick={onClose}
             aria-label="Close chat assistant"
-            className="hover:bg-white/20 p-1.5 rounded-full transition-colors"
+            className="hover:bg-white/15 p-1.5 rounded-full transition-colors"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
+              className="h-4 w-4"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -333,19 +331,19 @@ const ChatInterface = ({ onClose }) => {
       {showHistory ? (
         <div className="flex-1 p-4 overflow-y-auto space-y-2.5">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-sm font-semibold text-slate-800 dark:text-white">
-              Past Conversations
+            <h4 className="font-display text-base font-medium text-ink dark:text-[#F4EFE8]">
+              Past conversations
             </h4>
             <button
               type="button"
               onClick={() => setShowHistory(false)}
-              className="text-xs text-pink-600 dark:text-pink-400 hover:underline"
+              className="text-xs font-medium text-clay-600 dark:text-clay-400 hover:underline"
             >
               Back to chat
             </button>
           </div>
           {sessionsWithMessages.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-8">
+            <p className="text-xs text-stone-500 dark:text-stone-400 text-center py-8">
               No saved conversations yet.
             </p>
           ) : (
@@ -358,24 +356,24 @@ const ChatInterface = ({ onClose }) => {
                   key={session._id}
                   type="button"
                   onClick={() => selectSession(session)}
-                  className={`w-full text-left p-3 rounded-2xl border transition-colors ${
+                  className={`w-full text-left p-3 rounded-xl border transition-colors ${
                     isCurrent
-                      ? "border-pink-500 bg-pink-50/70 dark:bg-pink-500/10"
-                      : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-purple-400"
+                      ? "border-clay-500 bg-clay-50 dark:bg-clay-500/10"
+                      : "border-line dark:border-line-dark bg-white dark:bg-espresso/50 hover:border-stone-400"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-parchment dark:bg-umber-soft text-stone-700 dark:text-stone-300">
                       {session.active ? "Active" : "Ended"}
                     </span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                    <span className="text-[10px] text-stone-500 dark:text-stone-400">
                       {new Date(session.lastActivity || session.startedAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+                  <p className="text-xs font-medium text-ink dark:text-[#F4EFE8] truncate">
                     {preview}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
                     {session.messages.length} messages
                   </p>
                 </button>
@@ -384,24 +382,24 @@ const ChatInterface = ({ onClose }) => {
           )}
         </div>
       ) : (
-        <div className="flex-1 p-5 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 space-y-4">
+        <div className="flex-1 p-5 overflow-y-auto scroll-smooth scrollbar-thin scrollbar-thumb-stone-300 dark:scrollbar-thumb-stone-700 space-y-4">
           {sessionError && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 text-xs text-center">
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 text-xs text-center">
               {sessionError}
             </div>
           )}
 
           {messages.length === 0 && !sessionError && !loadingChat && (
             <div className="h-full flex flex-col items-center justify-center text-center px-3 space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 dark:from-pink-500/20 dark:to-purple-500/20 flex items-center justify-center text-pink-500 text-xl font-bold">
-                AI
+              <div className="w-11 h-11 rounded-full bg-parchment dark:bg-umber-soft border border-line dark:border-[#38322C] flex items-center justify-center font-display text-lg font-medium text-clay-600 dark:text-clay-400">
+                b.
               </div>
               <div>
-                <p className="font-semibold text-slate-800 dark:text-white text-sm">
-                  Need help picking your next read?
+                <p className="font-display text-lg font-medium text-ink dark:text-[#F4EFE8]">
+                  Need help picking a book?
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Ask about our catalog, personalized picks, or your recent orders.
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  Ask about our catalog, recommendations, or your recent orders.
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -411,7 +409,7 @@ const ChatInterface = ({ onClose }) => {
                     type="button"
                     disabled={!sessionId || !sessionActive || isSending}
                     onClick={() => dispatchMessage(prompt)}
-                    className="text-xs px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-pink-400 hover:text-pink-500 transition-colors disabled:opacity-50"
+                    className="text-xs px-3 py-1.5 rounded-full border border-line dark:border-[#38322C] bg-white dark:bg-espresso/50 text-stone-700 dark:text-stone-200 hover:border-clay-500 hover:text-clay-600 dark:hover:border-clay-400 dark:hover:text-clay-400 transition-colors disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -428,10 +426,10 @@ const ChatInterface = ({ onClose }) => {
               }`}
             >
               <div
-                className={`max-w-[85%] px-4 py-3 text-sm leading-relaxed rounded-2xl shadow-sm ${
+                className={`max-w-[85%] px-4 py-2.5 text-sm leading-relaxed rounded-2xl ${
                   msg.sender === "user"
-                    ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-tr-sm"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-sm border border-slate-200/70 dark:border-slate-700"
+                    ? "bg-ink text-paper dark:bg-[#F4EFE8] dark:text-espresso rounded-tr-sm"
+                    : "bg-white dark:bg-espresso/70 text-ink dark:text-[#F4EFE8] rounded-tl-sm border border-line dark:border-line-dark"
                 }`}
                 style={{ whiteSpace: "pre-wrap" }}
               >
@@ -442,10 +440,10 @@ const ChatInterface = ({ onClose }) => {
 
           {isSending && (
             <div className="flex justify-start">
-              <div className="px-4 py-3 rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-purple-400 animate-bounce [animation-delay:-0.3s]" />
-                <span className="w-2 h-2 rounded-full bg-pink-400 animate-bounce [animation-delay:-0.15s]" />
-                <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" />
+              <div className="px-4 py-3 rounded-2xl rounded-tl-sm bg-white dark:bg-espresso/70 border border-line dark:border-line-dark flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-clay-400 animate-bounce [animation-delay:-0.3s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-clay-500 animate-bounce [animation-delay:-0.15s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-stone-400 animate-bounce" />
               </div>
             </div>
           )}
@@ -453,18 +451,18 @@ const ChatInterface = ({ onClose }) => {
         </div>
       )}
 
-      {/* Footer: End Session / Input Form */}
+      {/* Footer */}
       {!showHistory && (
-        <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/90 space-y-2">
+        <div className="p-3.5 border-t border-line dark:border-line-dark bg-parchment/60 dark:bg-[#100E0C] space-y-2">
           {!sessionActive ? (
-            <div className="flex items-center justify-between gap-2 px-2 py-1">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+              <span className="text-xs text-stone-500 dark:text-stone-400">
                 This conversation has ended.
               </span>
               <button
                 type="button"
                 onClick={startNewSession}
-                className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white text-xs font-semibold hover:opacity-95"
+                className="btn-primary !py-1.5 !px-3.5 !text-xs"
               >
                 Start New Chat
               </button>
@@ -479,29 +477,15 @@ const ChatInterface = ({ onClose }) => {
                   placeholder={sessionId ? "Ask about books or orders..." : "Connecting..."}
                   disabled={!sessionId || isSending || loadingChat}
                   aria-label="Chat message"
-                  className="flex-1 bg-white dark:bg-slate-800 rounded-full px-4 py-2.5 text-sm border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500/40 text-slate-800 dark:text-white placeholder-slate-400 disabled:opacity-60"
+                  className="input-editorial !rounded-full !py-2.5 flex-1"
                 />
                 <button
                   type="submit"
                   disabled={!sessionId || isSending || !input.trim() || loadingChat}
                   aria-label="Send message"
-                  className="px-4 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full text-sm font-medium hover:opacity-95 transition-opacity flex items-center gap-1.5 shadow disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="btn-accent !py-2.5 !px-4 !text-xs shrink-0"
                 >
-                  <span>Send</span>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                    />
-                  </svg>
+                  Send
                 </button>
               </form>
               {messages.length > 0 && (
@@ -510,7 +494,7 @@ const ChatInterface = ({ onClose }) => {
                     type="button"
                     onClick={handleEndSession}
                     disabled={isEnding}
-                    className="text-[11px] text-slate-500 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400 transition-colors disabled:opacity-50"
+                    className="text-[11px] text-stone-500 hover:text-clay-600 dark:text-stone-400 dark:hover:text-clay-400 transition-colors disabled:opacity-50"
                   >
                     {isEnding ? "Ending..." : "End chat session"}
                   </button>

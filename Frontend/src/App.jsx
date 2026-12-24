@@ -31,7 +31,7 @@ function App() {
   const { authUser } = useAuth();
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen flex flex-col bg-paper text-ink dark:bg-espresso dark:text-[#F4EFE8] transition-colors duration-200">
       <ScrollToTop />
       <Navbar />
       <main className="flex-1">
@@ -47,9 +47,9 @@ function App() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/login" element={<Login isPage />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
-          <Route 
-            path="/checkout" 
-            element={authUser ? <Checkout /> : <Navigate to="/login" state={{ from: '/checkout' }} />} 
+          <Route
+            path="/checkout"
+            element={authUser ? <Checkout /> : <Navigate to="/login" state={{ from: "/checkout" }} />}
           />
           <Route
             path="/order-success/:orderId"
@@ -59,10 +59,9 @@ function App() {
             path="/orders/:orderId"
             element={authUser ? <OrderDetails /> : <Navigate to="/login" />}
           />
-         
           <Route
             path="/dashboard/*"
-            element={authUser ? <Dashboard /> : <Navigate to="/login" state={{ from: '/dashboard' }} />}
+            element={authUser ? <Dashboard /> : <Navigate to="/login" state={{ from: "/dashboard" }} />}
           />
           <Route
             path="/admin"
@@ -86,7 +85,7 @@ function App() {
         toastOptions={{
           duration: 3000,
           className:
-            "dark:bg-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-lg",
+            "!rounded-xl !bg-ink !text-paper dark:!bg-[#F4EFE8] dark:!text-espresso !text-sm !font-medium !shadow-lift",
         }}
       />
     </div>

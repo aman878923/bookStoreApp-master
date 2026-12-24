@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import User from "../model/user.model.js";
 import bcryptjs from "bcryptjs";
@@ -6,6 +7,10 @@ import { generateToken } from "../utils/jwt.js";
 import { getWelcomeEmailTemplate } from "../utils/emailTemplates.js";
 import { transporter } from "../config/nodemailer.js";
 import { escapeHtml } from "../utils/sanitize.js";
+import {
+  validateAddressInput,
+  validateNotificationPreferences,
+} from "../utils/validation.js";
 
 // Create password validation schema
 const schema = new PasswordValidator();
@@ -377,3 +382,176 @@ export const resetPassword = async (req, res) => {
     });
   }
 };
+
+const formatUserResponse = (user) => ({
+  _id: user._id,
+  fullname: user.fullname,
+  email: user.email,
+  role: user.role,
+  profileImage: user.profileImage || "",
+  addresses: user.addresses || [],
+  notificationPreferences: {
+    emailNotifications: user.notificationPreferences?.emailNotifications !== false,
+    orderUpdates: user.notificationPreferences?.orderUpdates !== false,
+    newsletter: Boolean(user.notificationPreferences?.newsletter),
+  },
+});
+
+export const getCurrentUser = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select("-password");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+    return res.status(200).json({ success: true, user: formatUserResponse(user) });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to load user profile" });
+  }
+};
+
+export const addAddress = async (req, res) => {
+  try {
+    const result = validateAddressInput(req.body);
+    if (!result.valid) {
+      return res.status(400).json({ success: false, message: result.error });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const newAddress = result.data;
+    if (newAddress.isDefault || user.addresses.length === 0) {
+      user.addresses.forEach((addr) => {
+        addr.isDefault = false;
+      });
+      newAddress.isDefault = true;
+    }
+
+    user.addresses.push(newAddress);
+    await user.save();
+
+    return res.status(201).json({
+      success: true,
+      message: "Address saved",
+      addresses: user.addresses,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to save address" });
+  }
+};
+
+export const updateAddress = async (req, res) => {
+  try {
+    const { addressId } = req.params;
+    if (!mongoose.isValidObjectId(addressId)) {
+      return res.status(400).json({ success: false, message: "Invalid address id" });
+    }
+
+    const result = validateAddressInput(req.body);
+    if (!result.valid) {
+      return res.status(400).json({ success: false, message: result.error });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const addr = user.addresses.id(addressId);
+    if (!addr) {
+      return res.status(404).json({ success: false, message: "Address not found" });
+    }
+
+    if (result.data.isDefault) {
+      user.addresses.forEach((item) => {
+        item.isDefault = false;
+      });
+    }
+
+    Object.assign(addr, result.data);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Address updated",
+      addresses: user.addresses,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to update address" });
+  }
+};
+
+export const deleteAddress = async (req, res) => {
+  try {
+    const { addressId } = req.params;
+    if (!mongoose.isValidObjectId(addressId)) {
+      return res.status(400).json({ success: false, message: "Invalid address id" });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const target = user.addresses.id(addressId);
+    if (!target) {
+      return res.status(404).json({ success: false, message: "Address not found" });
+    }
+
+    const wasDefault = target.isDefault;
+    user.addresses.pull(addressId);
+    if (wasDefault && user.addresses.length > 0) {
+      user.addresses[0].isDefault = true;
+    }
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Address removed",
+      addresses: user.addresses,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to remove address" });
+  }
+};
+
+export const updateNotificationPreferences = async (req, res) => {
+  try {
+    const result = validateNotificationPreferences(req.body);
+    if (!result.valid) {
+      return res.status(400).json({ success: false, message: result.error });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    user.notificationPreferences = {
+      emailNotifications:
+        result.data.emailNotifications ??
+        (user.notificationPreferences?.emailNotifications !== false),
+      orderUpdates:
+        result.data.orderUpdates ??
+        (user.notificationPreferences?.orderUpdates !== false),
+      newsletter:
+        result.data.newsletter ??
+        Boolean(user.notificationPreferences?.newsletter),
+    };
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Notification preferences saved",
+      notificationPreferences: user.notificationPreferences,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update notification preferences",
+    });
+  }
+};
+

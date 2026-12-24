@@ -1,17 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { FaFilter, FaSearch, FaTimes } from "react-icons/fa";
 import Cards from "./Cards";
 import apiClient from "../api/client";
 
-const FilterButton = ({ active, onClick, children }) => (
+const FilterChip = ({ active, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border ${
+    className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors border ${
       active
-        ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white border-transparent shadow-md"
-        : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-pink-400 hover:text-pink-600 dark:hover:text-pink-400"
+        ? "bg-ink text-paper border-ink dark:bg-[#F4EFE8] dark:text-espresso dark:border-[#F4EFE8]"
+        : "bg-transparent text-stone-600 dark:text-stone-300 border-line dark:border-[#38322C] hover:border-ink dark:hover:border-stone-400"
     }`}
   >
     {children}
@@ -30,6 +29,7 @@ function Course() {
   const [books, setBooks] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [priceRange, setPriceRange] = useState("all");
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState("featured");
   const [localQuery, setLocalQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -65,6 +65,8 @@ function Course() {
       result = result.filter(
         (item) =>
           item.name?.toLowerCase().includes(query) ||
+          item.author?.toLowerCase().includes(query) ||
+          item.isbn?.toLowerCase().includes(query) ||
           item.title?.toLowerCase().includes(query) ||
           item.category?.toLowerCase().includes(query)
       );
@@ -74,16 +76,19 @@ function Course() {
       result = result.filter((item) => item.category === selectedCategory);
     }
 
+    if (inStockOnly) {
+      result = result.filter(
+        (item) => item.stock === undefined || item.stock === null || Number(item.stock) > 0
+      );
+    }
+
     if (priceRange !== "all") {
       switch (priceRange) {
-        case "free":
-          result = result.filter((item) => Number(item.price) === 0);
+        case "under-12":
+          result = result.filter((item) => Number(item.price) <= 12);
           break;
-        case "0-10":
-          result = result.filter((item) => item.price > 0 && item.price <= 10);
-          break;
-        case "11-20":
-          result = result.filter((item) => item.price > 10 && item.price <= 20);
+        case "12-20":
+          result = result.filter((item) => item.price > 12 && item.price <= 20);
           break;
         case "21+":
           result = result.filter((item) => item.price > 20);
@@ -108,57 +113,54 @@ function Course() {
     }
 
     return result;
-  }, [books, localQuery, selectedCategory, priceRange, sortBy]);
+  }, [books, localQuery, selectedCategory, priceRange, inStockOnly, sortBy]);
 
   const hasActiveFilters =
     selectedCategory !== "all" ||
     priceRange !== "all" ||
+    inStockOnly ||
     sortBy !== "featured" ||
     localQuery.trim().length > 0;
 
   const resetFilters = () => {
     setSelectedCategory("all");
     setPriceRange("all");
+    setInStockOnly(false);
     setSortBy("featured");
     setLocalQuery("");
   };
 
   const priceRanges = [
     { value: "all", label: "All Prices" },
-    { value: "free", label: "Free" },
-    { value: "0-10", label: "$1 - $10" },
-    { value: "11-20", label: "$11 - $20" },
+    { value: "under-12", label: "Under $12" },
+    { value: "12-20", label: "$12 – $20" },
     { value: "21+", label: "$21+" },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pt-28 pb-16">
+    <div className="min-h-screen bg-paper dark:bg-espresso pt-28 pb-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="text-center max-w-3xl mx-auto mb-10"
-        >
-          <h1 className="font-display text-4xl sm:text-5xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500">
-            Discover Your Next Favorite Book
+        <div className="max-w-2xl mb-10">
+          <p className="eyebrow mb-2.5">The Print Collection</p>
+          <h1 className="font-display text-4xl sm:text-5xl font-medium text-ink dark:text-[#F4EFE8] leading-tight">
+            Browse the catalog
           </h1>
-          <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg leading-relaxed">
-            Browse curated fiction, timeless classics, and free learning guides across every category.
+          <p className="text-stone-600 dark:text-stone-400 text-base mt-3 leading-relaxed">
+            Literary fiction, enduring classics, science fiction, and technical handbooks—filter by genre, price, availability, or rating.
           </p>
-        </motion.div>
+        </div>
 
         {/* Search + Sort Bar */}
-        <div className="flex flex-col md:flex-row gap-3 mb-5">
+        <div className="flex flex-col md:flex-row gap-3 mb-6">
           <div className="relative flex-1">
-            <FaSearch className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <FaSearch className="w-3.5 h-3.5 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={localQuery}
               onChange={(e) => setLocalQuery(e.target.value)}
-              placeholder="Filter by title, description, or category..."
+              placeholder="Filter by title, author, ISBN, or category..."
               aria-label="Filter catalog"
-              className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/40"
+              className="input-editorial !pl-11 !rounded-full"
             />
           </div>
 
@@ -167,7 +169,7 @@ function Course() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               aria-label="Sort books"
-              className="px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500/40"
+              className="input-editorial !w-auto !rounded-full !pr-8 cursor-pointer"
             >
               <option value="featured">Sort: Featured</option>
               <option value="price_asc">Price: Low to High</option>
@@ -178,51 +180,61 @@ function Course() {
             <button
               type="button"
               onClick={() => setShowFilters((prev) => !prev)}
-              className="md:hidden inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-800 dark:text-white"
+              className="md:hidden btn-secondary !py-2.5 !px-4"
             >
-              {showFilters ? <FaTimes /> : <FaFilter />}
+              {showFilters ? <FaTimes className="w-3.5 h-3.5" /> : <FaFilter className="w-3.5 h-3.5" />}
               <span>Filters</span>
             </button>
           </div>
         </div>
 
         {/* Filters Panel */}
-        <div className={`${showFilters ? "block" : "hidden"} md:block mb-8`}>
-          <div className="bg-white dark:bg-slate-800 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center gap-6">
-              <div className="flex-1">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
-                  Category
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((category) => (
-                    <FilterButton
-                      key={category}
-                      active={selectedCategory === category}
-                      onClick={() => setSelectedCategory(category)}
-                    >
-                      {category === "all" ? "All Categories" : category}
-                    </FilterButton>
-                  ))}
-                </div>
+        <div className={`${showFilters ? "block" : "hidden"} md:block mb-10`}>
+          <div className="py-5 border-y border-line dark:border-line-dark flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400 mb-3">
+                Category
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {categories.map((category) => (
+                  <FilterChip
+                    key={category}
+                    active={selectedCategory === category}
+                    onClick={() => setSelectedCategory(category)}
+                  >
+                    {category === "all" ? "All Categories" : category}
+                  </FilterChip>
+                ))}
               </div>
+            </div>
 
-              <div className="flex-1">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
-                  Price Range
+            <div className="flex flex-wrap items-end gap-6">
+              <div>
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400 mb-3">
+                  Price
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {priceRanges.map((range) => (
-                    <FilterButton
+                    <FilterChip
                       key={range.value}
                       active={priceRange === range.value}
                       onClick={() => setPriceRange(range.value)}
                     >
                       {range.label}
-                    </FilterButton>
+                    </FilterChip>
                   ))}
                 </div>
               </div>
+
+              <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-stone-600 dark:text-stone-300 cursor-pointer pb-1.5">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) => setInStockOnly(e.target.checked)}
+                  className="checkbox checkbox-xs rounded border-stone-400 checked:bg-clay-500 checked:border-clay-500"
+                />
+                <span>In stock only</span>
+              </label>
             </div>
           </div>
         </div>
@@ -230,15 +242,18 @@ function Course() {
         {/* Results Meta */}
         {!isLoading && (
           <div className="flex items-center justify-between gap-4 mb-6">
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              Showing <span className="font-semibold text-slate-900 dark:text-white">{filteredBooks.length}</span>{" "}
+            <p className="text-sm text-stone-600 dark:text-stone-400 tabular-nums">
+              Showing{" "}
+              <span className="font-semibold text-ink dark:text-[#F4EFE8]">
+                {filteredBooks.length}
+              </span>{" "}
               {filteredBooks.length === 1 ? "book" : "books"}
             </p>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-sm font-medium text-pink-600 dark:text-pink-400 hover:underline"
+                className="text-sm font-medium text-clay-600 dark:text-clay-400 hover:underline"
               >
                 Clear filters
               </button>
@@ -252,23 +267,19 @@ function Course() {
             {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
               <div
                 key={idx}
-                className="h-[420px] rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse"
+                className="h-[430px] rounded-2xl bg-parchment/80 dark:bg-umber animate-pulse border border-line dark:border-line-dark"
               />
             ))}
           </div>
         ) : filteredBooks.length === 0 ? (
-          <div className="text-center py-16 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+          <div className="surface-card text-center py-16 px-6">
+            <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8] mb-2">
               No matching books found
             </h2>
-            <p className="text-slate-600 dark:text-slate-400 mb-6">
-              Try adjusting your search or clearing active filters.
+            <p className="text-stone-600 dark:text-stone-400 text-sm mb-6">
+              Try adjusting your search or clearing the active filters.
             </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="px-6 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full text-sm font-semibold hover:opacity-95"
-            >
+            <button type="button" onClick={resetFilters} className="btn-primary">
               Reset Filters
             </button>
           </div>

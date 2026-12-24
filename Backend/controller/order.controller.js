@@ -1,19 +1,80 @@
+import crypto from "crypto";
 import mongoose from "mongoose";
 import Order from "../model/order.model.js";
 import Book from "../model/book.model.js";
+import Coupon from "../model/coupon.model.js";
 import User from "../model/user.model.js";
 import UserActivity from "../model/userActivity.model.js";
 import { sendOrderConfirmationEmail } from "../utils/emailService.js";
-import { computeVerifiedOrder } from "../utils/orderPricing.js";
-import { ALLOWED_ORDER_STATUSES, isValidOrderStatus } from "../utils/validation.js";
+import {
+  computeVerifiedOrder,
+  evaluateCoupon,
+  computeOrderPricing,
+  canCancelOrder,
+} from "../utils/orderPricing.js";
+import {
+  ALLOWED_ORDER_STATUSES,
+  isValidOrderStatus,
+  validateAddressInput,
+} from "../utils/validation.js";
 import { emitOrderCreated, emitOrderStatusUpdated } from "../config/socket.js";
 
 const ALLOWED_PAYMENT_METHODS = new Set(["credit_card", "debit_card", "paypal"]);
-const REQUIRED_ADDRESS_FIELDS = ["street", "city", "state", "zipCode", "country"];
+
+const restoreStock = async (items) => {
+  if (!Array.isArray(items) || items.length === 0) return;
+  await Promise.all(
+    items.map((item) =>
+      Book.findByIdAndUpdate(item.book, {
+        $inc: { stock: Number(item.quantity || 0) },
+      })
+    )
+  );
+};
+
+export const validateCoupon = async (req, res) => {
+  try {
+    const rawCode = typeof req.body?.code === "string" ? req.body.code.trim().toUpperCase() : "";
+    const subtotal = Number(req.body?.subtotal || 0);
+
+    if (!rawCode) {
+      return res.status(400).json({
+        success: false,
+        message: "Coupon code is required",
+      });
+    }
+
+    const coupon = await Coupon.findOne({ code: rawCode }).lean();
+    const evaluation = evaluateCoupon(coupon, subtotal);
+
+    if (!evaluation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: evaluation.reason,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      coupon: {
+        code: evaluation.code,
+        discountType: evaluation.discountType,
+        value: evaluation.value,
+        discountAmount: evaluation.discountAmount,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to validate coupon",
+    });
+  }
+};
 
 export const createOrder = async (req, res) => {
+  const decrementedItems = [];
   try {
-    const { books, shippingAddress, paymentMethod } = req.body;
+    const { books, shippingAddress, paymentMethod, couponCode, saveAddress } = req.body;
     const userId = req.user.id;
 
     if (!Array.isArray(books) || books.length === 0) {
@@ -30,30 +91,17 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    if (
-      !shippingAddress ||
-      typeof shippingAddress !== "object" ||
-      REQUIRED_ADDRESS_FIELDS.some(
-        (field) =>
-          typeof shippingAddress[field] !== "string" ||
-          !shippingAddress[field].trim()
-      )
-    ) {
+    const addressResult = validateAddressInput(shippingAddress);
+    if (!addressResult.valid) {
       return res.status(400).json({
         success: false,
-        message: "Complete shipping address is required",
+        message: addressResult.error,
       });
     }
+    const sanitizedAddress = addressResult.data;
 
-    const sanitizedAddress = {
-      street: shippingAddress.street.trim(),
-      city: shippingAddress.city.trim(),
-      state: shippingAddress.state.trim(),
-      zipCode: shippingAddress.zipCode.trim(),
-      country: shippingAddress.country.trim(),
-    };
-
-    const requestedItems = [];
+    // Aggregate duplicate book IDs cleanly
+    const quantityByBookId = new Map();
     for (const item of books) {
       const bookId = item?.book;
       const quantity = Number(item?.quantity);
@@ -67,17 +115,21 @@ export const createOrder = async (req, res) => {
           message: "Each order item must have a valid book id and positive integer quantity",
         });
       }
-      requestedItems.push({ bookId: String(bookId), quantity });
+      const key = String(bookId);
+      quantityByBookId.set(key, (quantityByBookId.get(key) || 0) + quantity);
     }
 
-    const uniqueBookIds = [...new Set(requestedItems.map((i) => i.bookId))];
+    const requestedItems = Array.from(quantityByBookId.entries()).map(
+      ([bookId, quantity]) => ({ bookId, quantity })
+    );
+    const uniqueBookIds = requestedItems.map((i) => i.bookId);
     const dbBooks = await Book.find({ _id: { $in: uniqueBookIds } });
     const bookMap = new Map(dbBooks.map((b) => [b._id.toString(), b]));
 
     let verifiedBooks;
-    let totalAmount;
+    let subtotal;
     try {
-      ({ verifiedBooks, totalAmount } = computeVerifiedOrder(requestedItems, bookMap));
+      ({ verifiedBooks, subtotal } = computeVerifiedOrder(requestedItems, bookMap));
     } catch (pricingError) {
       return res.status(pricingError.statusCode || 400).json({
         success: false,
@@ -85,12 +137,66 @@ export const createOrder = async (req, res) => {
       });
     }
 
+    // Optional coupon validation
+    let appliedCouponDoc = null;
+    let discountAmount = 0;
+    if (typeof couponCode === "string" && couponCode.trim()) {
+      const normalizedCode = couponCode.trim().toUpperCase();
+      appliedCouponDoc = await Coupon.findOne({ code: normalizedCode });
+      const evaluation = evaluateCoupon(appliedCouponDoc, subtotal);
+      if (!evaluation.valid) {
+        return res.status(400).json({
+          success: false,
+          message: evaluation.reason,
+        });
+      }
+      discountAmount = evaluation.discountAmount;
+    }
+
+    const pricing = computeOrderPricing({ subtotal, discountAmount });
+
+    // Atomically decrement stock for each item; roll back on conflict
+    for (const item of verifiedBooks) {
+      const updated = await Book.findOneAndUpdate(
+        { _id: item.book, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity } },
+        { new: true }
+      );
+      if (!updated) {
+        await restoreStock(decrementedItems);
+        const bookDoc = bookMap.get(String(item.book));
+        return res.status(409).json({
+          success: false,
+          message: `Insufficient stock for "${bookDoc?.name || "selected book"}"`,
+        });
+      }
+      decrementedItems.push(item);
+    }
+
+    if (appliedCouponDoc) {
+      await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+        $inc: { usedCount: 1 },
+      });
+    }
+
+    const paymentReference = `PAY-${Date.now().toString(36).toUpperCase()}-${crypto
+      .randomBytes(3)
+      .toString("hex")
+      .toUpperCase()}`;
+
     const order = await Order.create({
       user: userId,
       books: verifiedBooks,
       shippingAddress: sanitizedAddress,
       paymentMethod,
-      totalAmount,
+      paymentStatus: "paid",
+      paymentReference,
+      subtotal: pricing.subtotal,
+      discountAmount: pricing.discountAmount,
+      couponCode: appliedCouponDoc ? appliedCouponDoc.code : null,
+      shippingCost: pricing.shippingCost,
+      taxAmount: pricing.taxAmount,
+      totalAmount: pricing.totalAmount,
     });
 
     await UserActivity.insertMany(
@@ -101,18 +207,51 @@ export const createOrder = async (req, res) => {
       }))
     );
 
+    const userDoc = await User.findById(userId).select(
+      "email notificationPreferences addresses"
+    );
+
+    if (saveAddress && userDoc) {
+      const alreadySaved = userDoc.addresses.some(
+        (addr) =>
+          addr.street.toLowerCase() === sanitizedAddress.street.toLowerCase() &&
+          addr.zipCode.toLowerCase() === sanitizedAddress.zipCode.toLowerCase()
+      );
+      if (!alreadySaved) {
+        if (sanitizedAddress.isDefault || userDoc.addresses.length === 0) {
+          userDoc.addresses.forEach((a) => {
+            a.isDefault = false;
+          });
+          sanitizedAddress.isDefault = true;
+        }
+        userDoc.addresses.push(sanitizedAddress);
+        await userDoc.save();
+      }
+    }
+
     await order.populate([
-      { path: "books.book" },
+      { path: "books.book", select: "name author isbn price category image" },
       { path: "user", select: "fullname email" },
     ]);
     emitOrderCreated(order);
-    await sendOrderConfirmationEmail(req.user.email, order);
+
+    const shouldSendEmail =
+      userDoc?.notificationPreferences?.emailNotifications !== false &&
+      userDoc?.notificationPreferences?.orderUpdates !== false;
+    if (shouldSendEmail) {
+      try {
+        await sendOrderConfirmationEmail(req.user.email, order);
+      } catch (emailError) {
+        console.error("Order confirmation email error:", emailError);
+      }
+    }
 
     res.status(201).json({
       success: true,
       order,
     });
   } catch (error) {
+    await restoreStock(decrementedItems);
     res.status(500).json({
       success: false,
       message: "Failed to create order",
@@ -120,7 +259,69 @@ export const createOrder = async (req, res) => {
     });
   }
 };
-// order.controller.js
+
+export const cancelOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order id",
+      });
+    }
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    if (order.user.toString() !== req.user.id) {
+      const requestingUser = await User.findById(req.user.id).select("role");
+      if (!requestingUser || requestingUser.role !== "admin") {
+        return res.status(403).json({
+          success: false,
+          message: "Not authorized to cancel this order",
+        });
+      }
+    }
+
+    if (!canCancelOrder(order)) {
+      return res.status(400).json({
+        success: false,
+        message: `Orders in "${order.status}" status can no longer be cancelled`,
+      });
+    }
+
+    order.status = "cancelled";
+    order.cancelledAt = new Date();
+    if (order.paymentStatus === "paid") {
+      order.paymentStatus = "refunded";
+    }
+    await order.save();
+    await restoreStock(order.books);
+
+    await order.populate([
+      { path: "books.book", select: "name author isbn price category image" },
+      { path: "user", select: "fullname email" },
+    ]);
+
+    emitOrderStatusUpdated(order);
+
+    return res.status(200).json({
+      success: true,
+      message: "Order cancelled and stock restored",
+      order,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to cancel order",
+    });
+  }
+};
 
 export const getOrderCount = async (req, res) => {
   try {
@@ -134,15 +335,14 @@ export const getOrderCount = async (req, res) => {
 export const getRevenue = async (req, res) => {
   try {
     const revenue = await Order.aggregate([
+      { $match: { status: { $ne: "cancelled" } } },
       {
         $group: {
           _id: { month: { $month: "$createdAt" } },
           amount: { $sum: "$totalAmount" },
         },
       },
-      {
-        $sort: { _id: 1 },
-      },
+      { $sort: { _id: 1 } },
     ]);
     res.status(200).json(revenue);
   } catch (error) {
@@ -165,7 +365,7 @@ export const getRecentOrders = async (req, res) => {
 export const getUserOrders = async (req, res) => {
   try {
     const orders = await Order.find({ user: req.user.id })
-      .populate("books.book")
+      .populate("books.book", "name author isbn price category image stock")
       .sort("-createdAt");
 
     res.status(200).json({
@@ -191,7 +391,8 @@ export const getOrderById = async (req, res) => {
     }
 
     const order = await Order.findById(req.params.orderId).populate(
-      "books.book"
+      "books.book",
+      "name author isbn price category image stock"
     );
 
     if (!order) {
@@ -229,7 +430,7 @@ export const getAllOrders = async (req, res) => {
     const orders = await Order.find()
       .sort({ createdAt: -1 })
       .populate("user", "fullname email")
-      .populate("books.book", "name price category image");
+      .populate("books.book", "name author isbn price category image stock");
 
     return res.status(200).json({
       success: true,
@@ -262,27 +463,36 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    const order = await Order.findByIdAndUpdate(
-      orderId,
-      { status },
-      { new: true, runValidators: true }
-    )
-      .populate("user", "fullname email")
-      .populate("books.book", "name price category image");
-
-    if (!order) {
+    const existing = await Order.findById(orderId);
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: "Order not found",
       });
     }
 
-    emitOrderStatusUpdated(order);
+    const wasCancelled = existing.status === "cancelled";
+    existing.status = status;
+    if (status === "cancelled" && !wasCancelled) {
+      existing.cancelledAt = new Date();
+      if (existing.paymentStatus === "paid") {
+        existing.paymentStatus = "refunded";
+      }
+      await restoreStock(existing.books);
+    }
+    await existing.save();
+
+    await existing.populate([
+      { path: "user", select: "fullname email" },
+      { path: "books.book", select: "name author isbn price category image stock" },
+    ]);
+
+    emitOrderStatusUpdated(existing);
 
     return res.status(200).json({
       success: true,
       message: "Order status updated",
-      order,
+      order: existing,
     });
   } catch (error) {
     return res.status(500).json({
@@ -291,4 +501,3 @@ export const updateOrderStatus = async (req, res) => {
     });
   }
 };
-

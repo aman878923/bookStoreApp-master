@@ -6,7 +6,7 @@ import UserActivity from "../model/userActivity.model.js";
 const populateWishlist = (wishlist) =>
   wishlist.populate({
     path: "items.bookId",
-    select: "name title category price image reviews",
+    select: "name author title category price image stock reviews",
   });
 
 export const getWishlist = async (req, res) => {
@@ -14,7 +14,7 @@ export const getWishlist = async (req, res) => {
   try {
     const wishlist = await Wishlist.findOne({ userId }).populate({
       path: "items.bookId",
-      select: "name title category price image reviews",
+      select: "name author title category price image stock reviews",
     });
 
     if (!wishlist) {

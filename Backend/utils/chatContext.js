@@ -8,9 +8,12 @@ export const formatCatalogContext = (books = [], maxItems = 25) => {
   return books
     .slice(0, maxItems)
     .map((book) => {
-      const priceLabel = Number(book.price) === 0 ? "Free" : formatCurrency(book.price);
+      const priceLabel = formatCurrency(book.price);
+      const authorLabel = book.author ? ` by ${book.author}` : "";
+      const stockLabel =
+        book.stock !== undefined && Number(book.stock) <= 0 ? " [Out of stock]" : "";
       const summary = book.title ? ` — ${String(book.title).slice(0, 80)}` : "";
-      return `- ${book.name} [${book.category || "General"}] (${priceLabel})${summary}`;
+      return `- ${book.name}${authorLabel} [${book.category || "General"}] (${priceLabel})${stockLabel}${summary}`;
     })
     .join("\n");
 };
@@ -62,9 +65,10 @@ export const buildBookstoreContextPrompt = ({
   const historyBlock = formatConversationHistory(history);
 
   return [
-    "You are the helpful AI assistant for BookWonder, an online bookstore.",
+    "You are the helpful AI assistant for bookWonder, an online bookstore selling physical print books.",
     "Use the live store catalog and the signed-in customer's recent orders below when answering.",
-    "Only claim books are in stock at BookWonder if they appear in the catalog list; otherwise clearly note you're suggesting a general title.",
+    "Do not mention or offer free books or e-books; bookWonder sells print books only.",
+    "Only claim books are in stock at bookWonder if they appear in the catalog list and are not marked out of stock.",
     "Keep answers concise, friendly, and well-structured using short bullet points when listing books.",
     "",
     "### Store Catalog",

@@ -2,13 +2,11 @@ export const FALLBACK_BOOK_COVER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">' +
-      '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="#ec4899"/><stop offset="100%" stop-color="#6366f1"/>' +
-      '</linearGradient></defs>' +
-      '<rect width="400" height="600" rx="18" fill="url(#bg)"/>' +
-      '<rect x="28" y="28" width="344" height="544" rx="12" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>' +
-      '<text x="200" y="290" fill="#ffffff" font-family="sans-serif" font-size="28" font-weight="bold" text-anchor="middle">bookWonder</text>' +
-      '<text x="200" y="330" fill="rgba(255,255,255,0.85)" font-family="sans-serif" font-size="16" text-anchor="middle">Cover unavailable</text>' +
+      '<rect width="400" height="600" fill="#2A241E"/>' +
+      '<rect x="24" y="24" width="352" height="552" fill="none" stroke="#B44A2D" stroke-width="1.5" stroke-opacity="0.7"/>' +
+      '<rect x="34" y="34" width="332" height="532" fill="none" stroke="#E5DFD4" stroke-width="0.75" stroke-opacity="0.35"/>' +
+      '<text x="200" y="285" fill="#F4EFE8" font-family="Georgia,serif" font-size="30" font-weight="600" text-anchor="middle">bookWonder.</text>' +
+      '<text x="200" y="325" fill="#A8A29E" font-family="system-ui,sans-serif" font-size="13" letter-spacing="2" text-anchor="middle">COVER UNAVAILABLE</text>' +
       "</svg>"
   );
 

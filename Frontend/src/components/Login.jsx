@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
+import { FaTimes } from "react-icons/fa";
 import { useAuth } from "../context/AuthProvider";
 import apiClient from "../api/client";
 
@@ -22,9 +23,7 @@ function Login({ isPage = false }) {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({
-    mode: "onChange",
-  });
+  } = useForm({ mode: "onChange" });
 
   const onSubmit = async (data) => {
     try {
@@ -35,18 +34,15 @@ function Login({ isPage = false }) {
       });
 
       if (result.success) {
-        toast.success("Welcome back!");
+        toast.success("Welcome back");
         if (!isPage) {
-          const modal = document.getElementById("my_modal_3");
-          if (modal) {
-            modal.close();
-          }
+          document.getElementById("my_modal_3")?.close();
         }
         navigate(from, { replace: true });
       } else {
         toast.error(result.error);
       }
-    } catch (error) {
+    } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
@@ -80,16 +76,26 @@ function Login({ isPage = false }) {
   };
 
   const formContent = (
-    <div className="bg-white dark:bg-gray-800 p-8 max-w-md w-full mx-auto rounded-xl shadow-xl backdrop-blur-lg backdrop-filter bg-opacity-90 dark:bg-opacity-90 border border-gray-200 dark:border-gray-700 relative">
-      {/* Header Section */}
-      <div className="text-center mb-8">
-        <h3 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-600">
-          {forgotMode ? "Reset Password" : "Welcome Back"}
-        </h3>
+    <div className="surface-card p-8 sm:p-10 max-w-md w-full mx-auto relative shadow-lift dark:shadow-dark-lift">
+      {!isPage && (
+        <form method="dialog" className="absolute top-4 right-4">
+          <button
+            aria-label="Close sign in dialog"
+            className="p-2 rounded-full text-stone-500 hover:text-ink hover:bg-parchment dark:hover:text-[#F4EFE8] dark:hover:bg-umber-soft transition-colors"
+          >
+            <FaTimes className="w-4 h-4" />
+          </button>
+        </form>
+      )}
 
+      <div className="mb-8">
+        <p className="eyebrow mb-2">bookWonder</p>
+        <h2 className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8]">
+          {forgotMode ? "Reset password" : "Welcome back"}
+        </h2>
         {!forgotMode && (
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            Don't have an account yet?{" "}
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+            New here?{" "}
             <button
               type="button"
               onClick={() => {
@@ -98,18 +104,18 @@ function Login({ isPage = false }) {
                 }
                 navigate("/signup");
               }}
-              className="font-medium text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 transition-all duration-300"
+              className="font-semibold text-clay-600 dark:text-clay-400 hover:underline"
             >
-              Sign up here
+              Create an account
             </button>
           </p>
         )}
       </div>
 
       {forgotMode ? (
-        <form onSubmit={handleForgotPassword} className="space-y-6">
+        <form onSubmit={handleForgotPassword} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
               Email Address
             </label>
             <input
@@ -117,14 +123,14 @@ function Login({ isPage = false }) {
               placeholder="you@example.com"
               value={resetEmail}
               onChange={(e) => setResetEmail(e.target.value)}
-              className="block w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 focus:border-transparent dark:bg-gray-700 dark:text-white transition-all duration-300"
+              className="input-editorial"
               required
             />
           </div>
           <button
             type="submit"
             disabled={sendingReset}
-            className="w-full px-4 py-3 text-sm font-medium text-white bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 rounded-lg transition-all duration-300 disabled:opacity-50"
+            className="btn-primary w-full !py-3"
           >
             {sendingReset ? "Sending reset link..." : "Send Reset Link"}
           </button>
@@ -132,175 +138,87 @@ function Login({ isPage = false }) {
             <button
               type="button"
               onClick={() => setForgotMode(false)}
-              className="text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 dark:hover:text-pink-400 transition-colors duration-300"
+              className="text-xs font-medium text-stone-500 hover:text-clay-600 dark:text-stone-400 dark:hover:text-clay-400"
             >
-              Back to Sign in
+              ← Back to Sign in
             </button>
           </div>
         </form>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          {/* Email Field */}
-          <div className="group">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
               Email Address
             </label>
-            <div className="relative">
-              <input
-                type="email"
-                placeholder="you@example.com"
-                className={`block w-full px-4 py-3 rounded-lg border ${
-                  errors.email
-                    ? "border-red-500"
-                    : "border-gray-300 dark:border-gray-600"
-                } focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 focus:border-transparent dark:bg-gray-700 dark:text-white transition-all duration-300`}
-                {...register("email", {
-                  required: "Email is required",
-                  pattern: {
-                    value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                    message: "Invalid email address",
-                  },
-                })}
-              />
-              {errors.email && (
-                <p className="mt-1 text-sm text-red-500 flex items-center">
-                  <svg
-                    className="w-4 h-4 mr-1"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
+            <input
+              type="email"
+              placeholder="you@example.com"
+              className={`input-editorial ${errors.email ? "!border-red-500" : ""}`}
+              {...register("email", {
+                required: "Email is required",
+                pattern: {
+                  value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                  message: "Invalid email address",
+                },
+              })}
+            />
+            {errors.email && (
+              <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+                {errors.email.message}
+              </p>
+            )}
           </div>
 
-          {/* Password Field */}
-          <div className="group">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type="password"
-                placeholder="••••••••"
-                className={`block w-full px-4 py-3 rounded-lg border ${
-                  errors.password
-                    ? "border-red-500"
-                    : "border-gray-300 dark:border-gray-600"
-                } focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 focus:border-transparent dark:bg-gray-700 dark:text-white transition-all duration-300`}
-                {...register("password", {
-                  required: "Password is required",
-                })}
-              />
-              {errors.password && (
-                <p className="mt-1 text-sm text-red-500 flex items-center">
-                  <svg
-                    className="w-4 h-4 mr-1"
-                    fill="currentColor"
-                    viewBox="0 0 20 20"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Submit Button */}
           <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center items-center px-4 py-3 text-sm font-medium text-white bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <>
-                  <svg
-                    className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Signing in...
-                </>
-              ) : (
-                "Sign in"
-              )}
-            </button>
-          </div>
-
-          {/* Forgot Password Link */}
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={() => setForgotMode(true)}
-              className="text-sm text-gray-600 dark:text-gray-400 hover:text-pink-500 dark:hover:text-pink-400 transition-colors duration-300"
-            >
-              Forgot your password?
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Close Modal Button */}
-      {!isPage && (
-        <div className="modal-action absolute top-2 right-2">
-          <form method="dialog">
-            <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-300">
-              <svg
-                className="w-6 h-6 text-gray-500 dark:text-gray-400"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={() => setForgotMode(true)}
+                className="text-xs font-medium text-clay-600 dark:text-clay-400 hover:underline"
               >
-                <path d="M6 18L18 6M6 6l12 12"></path>
-              </svg>
-            </button>
-          </form>
-        </div>
+                Forgot password?
+              </button>
+            </div>
+            <input
+              type="password"
+              placeholder="••••••••"
+              className={`input-editorial ${errors.password ? "!border-red-500" : ""}`}
+              {...register("password", {
+                required: "Password is required",
+              })}
+            />
+            {errors.password && (
+              <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+                {errors.password.message}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="btn-primary w-full !py-3"
+          >
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
+        </form>
       )}
     </div>
   );
 
   if (isPage) {
     return (
-      <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 pt-20">
+      <div className="min-h-screen flex items-center justify-center py-24 px-4 bg-paper dark:bg-espresso">
         {formContent}
       </div>
     );
   }
 
   return (
-    <dialog id="my_modal_3" className="modal">
+    <dialog id="my_modal_3" className="modal backdrop:bg-espresso/50 backdrop:backdrop-blur-xs">
       <div className="modal-box p-0 bg-transparent shadow-none max-w-md w-full">
         {formContent}
       </div>

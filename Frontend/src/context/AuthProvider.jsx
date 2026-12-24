@@ -59,13 +59,33 @@ export const AuthProvider = ({ children }) => {
     }
   }, [authUser?._id]);
 
-  // Fetch cart and wishlist items on user login
+  const refreshUser = useCallback(async () => {
+    const token = localStorage.getItem("Token");
+    if (!token) return;
+    try {
+      const { data } = await apiClient.get("/user/me");
+      if (data?.success && data.user) {
+        localStorage.setItem("Users", JSON.stringify(data.user));
+        setAuthUser(data.user);
+      }
+    } catch (error) {
+      console.error("Error refreshing user profile:", error);
+    }
+  }, []);
+
+  // Fetch cart, wishlist, and fresh user profile on login
   useEffect(() => {
     if (authUser) {
       fetchCartItems();
       fetchWishlistItems();
     }
-  }, [authUser, fetchCartItems, fetchWishlistItems]);
+  }, [authUser?._id, fetchCartItems, fetchWishlistItems]);
+
+  useEffect(() => {
+    if (localStorage.getItem("Token")) {
+      refreshUser();
+    }
+  }, [refreshUser]);
 
   // Maintain authenticated Socket.IO connection for live order updates
   useEffect(() => {
@@ -226,6 +246,7 @@ export const AuthProvider = ({ children }) => {
     removeFromWishlist,
     isInWishlist,
     fetchWishlistItems,
+    refreshUser,
     handleLogin,
     handleLogout,
     theme,

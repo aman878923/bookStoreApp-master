@@ -7,8 +7,8 @@ import bookRoute from "./route/book.route.js";
 import contactRoute from "./route/contact.route.js";
 import userRoute from "./route/user.route.js";
 import cartRoute from "./route/cart.route.js";
-import seedFreeBooks from "./inti/FreeBooks.js";
 import seedPaidBooks from "./inti/modeData.js";
+import seedCoupons from "./inti/seedCoupons.js";
 import seedAdmin from "./inti/seedAdmin.js";
 import morgan from "morgan";
 import { setupSocket } from "./config/socket.js";
@@ -61,8 +61,8 @@ mongoose
   })
   .then(() => {
     console.log("✅ Connected to MongoDB successfully");
-    seedFreeBooks();
     seedPaidBooks();
+    seedCoupons();
     seedAdmin();
   })
   .catch((error) => {

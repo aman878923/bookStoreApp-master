@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import apiClient from "../api/client";
 import {
   FaStar,
-  FaShoppingCart,
+  FaShoppingBag,
   FaMinus,
   FaPlus,
   FaEdit,
@@ -11,8 +10,9 @@ import {
   FaHeart,
   FaRegHeart,
 } from "react-icons/fa";
-import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
+import apiClient from "../api/client";
+import { useAuth } from "../context/AuthProvider";
 import { handleBookImageError } from "../utils/bookCover";
 
 function Buy() {
@@ -44,15 +44,17 @@ function Buy() {
   useEffect(() => {
     fetchBook();
   }, [fetchBook]);
+
   const handleEditClick = (reviewItem) => {
     setEditingReview(reviewItem._id);
     setReview(reviewItem.review);
     setRating(reviewItem.rating);
   };
+
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     if (!authUser) {
-      toast.error("Please login to submit a review");
+      toast.error("Please sign in to submit a review");
       navigate("/login");
       return;
     }
@@ -64,12 +66,12 @@ function Buy() {
       });
 
       if (response.data) {
-        toast.success("Review submitted successfully");
+        toast.success("Review submitted");
         setReview("");
         setRating(5);
         fetchBook();
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to submit review");
     }
   };
@@ -82,7 +84,7 @@ function Buy() {
       });
 
       if (response.data) {
-        toast.success("Review updated successfully");
+        toast.success("Review updated");
         setEditingReview(null);
         setReview("");
         setRating(5);
@@ -96,35 +98,38 @@ function Buy() {
 
   const handleDeleteReview = async (reviewId) => {
     try {
-      const response = await apiClient.delete(
-        `/book/${id}/reviews/${reviewId}`
-      );
-
+      const response = await apiClient.delete(`/book/${id}/reviews/${reviewId}`);
       if (response.data) {
-        toast.success("Review deleted successfully");
+        toast.success("Review deleted");
         fetchBook();
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete review");
     }
   };
+
+  const hasStockField = book?.stock !== undefined && book?.stock !== null;
+  const maxStock = hasStockField ? Number(book.stock) : 99;
+  const isOutOfStock = hasStockField && maxStock <= 0;
+
   const handleAddToCart = async () => {
+    if (isOutOfStock) return;
     if (!authUser) {
-      toast.error("Please login to add items to the cart");
+      toast.error("Please sign in to add items to your bag");
       navigate("/login");
       return;
     }
     try {
       await addToCart(book._id, quantity);
-      toast.success("Item added to cart");
+      toast.success("Added to bag");
     } catch {
-      toast.error("Failed to add item to cart");
+      toast.error("Failed to add to bag");
     }
   };
 
   const handleWishlistToggle = async () => {
     if (!authUser) {
-      toast.error("Please login to save books to your wishlist");
+      toast.error("Please sign in to save books to your wishlist");
       navigate("/login");
       return;
     }
@@ -141,318 +146,358 @@ function Buy() {
 
   const calculateAverageRating = () => {
     if (!book?.reviews?.length) return 0;
-    const sum = book.reviews.reduce((acc, review) => acc + review.rating, 0);
+    const sum = book.reviews.reduce((acc, r) => acc + r.rating, 0);
     return (sum / book.reviews.length).toFixed(1);
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-pink-500"></div>
+      <div className="min-h-screen flex items-center justify-center bg-paper dark:bg-espresso">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-line border-t-clay-500" />
       </div>
     );
   }
 
   if (!book) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4">
+      <div className="min-h-screen flex items-center justify-center bg-paper dark:bg-espresso px-4">
+        <div className="text-center space-y-4">
+          <h2 className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8]">
             Book not found
           </h2>
+          <Link to="/course" className="btn-primary">
+            Return to Catalog
+          </Link>
         </div>
       </div>
     );
   }
 
-  const isFree = Number(book.price) === 0;
   const reviewCount = book.reviews?.length || 0;
+  const metaRows = [
+    { label: "ISBN", value: book.isbn },
+    { label: "Publisher", value: book.publisher },
+    { label: "Pages", value: book.pages ? `${book.pages} pages` : null },
+    {
+      label: "Availability",
+      value: isOutOfStock
+        ? "Out of stock"
+        : hasStockField
+        ? `${maxStock} in stock`
+        : "In stock",
+    },
+  ].filter((row) => Boolean(row.value));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16">
-      <Link
-        to="/course"
-        className="inline-block text-sm font-medium text-pink-600 dark:text-pink-400 hover:underline mb-6"
-      >
-        ← Back to Books
-      </Link>
+    <div className="bg-paper dark:bg-espresso min-h-screen">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-20">
+        <Link
+          to="/course"
+          className="inline-block text-sm font-medium text-clay-600 dark:text-clay-400 hover:underline mb-8"
+        >
+          ← Back to Catalog
+        </Link>
 
-      {/* Book Details Card */}
-      <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-        <div className="md:flex">
-          {/* Image Section */}
-          <div className="md:w-1/3 p-6 sm:p-8 bg-slate-50 dark:bg-slate-900/50">
-            <div className="relative group">
+        {/* Book Details */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* Cover */}
+          <div className="md:col-span-5">
+            <div className="rounded-2xl overflow-hidden border border-line dark:border-line-dark bg-parchment dark:bg-umber shadow-lift dark:shadow-dark-lift">
               <img
                 src={book.image}
                 alt={book.name}
                 onError={handleBookImageError}
-                className="w-full h-auto max-h-[460px] rounded-2xl shadow-lg object-cover transform transition-transform duration-300 group-hover:scale-[1.02]"
+                className="w-full aspect-[4/5] object-cover"
               />
             </div>
           </div>
 
-          {/* Content Section */}
-          <div className="md:w-2/3 p-6 sm:p-10 flex flex-col justify-center">
-            {book.category && (
-              <span
-                className={`inline-block w-fit text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full mb-4 ${
-                  isFree
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                    : "bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300"
-                }`}
-              >
-                {book.category}
-              </span>
-            )}
+          {/* Info */}
+          <div className="md:col-span-7 space-y-5">
+            {book.category && <p className="eyebrow">{book.category}</p>}
 
-            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-4 leading-tight">
-              {book.name}
-            </h1>
+            <div>
+              <h1 className="font-display text-3xl sm:text-5xl font-medium text-ink dark:text-[#F4EFE8] leading-[1.1]">
+                {book.name}
+              </h1>
+              {book.author && (
+                <p className="text-base text-stone-500 dark:text-stone-400 mt-2">
+                  by <span className="text-ink dark:text-[#F4EFE8] font-medium">{book.author}</span>
+                </p>
+              )}
+            </div>
 
-            {/* Rating Section */}
-            <div className="flex items-center mb-6 bg-slate-100 dark:bg-slate-700/60 px-4 py-2 rounded-full w-fit">
-              <div className="flex items-center space-x-1">
+            {/* Rating */}
+            <div className="flex items-center gap-3 text-sm text-stone-600 dark:text-stone-400">
+              <div className="flex items-center gap-1">
                 {[...Array(5)].map((_, index) => (
                   <FaStar
                     key={index}
                     className={`w-4 h-4 ${
                       index < Math.round(calculateAverageRating())
-                        ? "text-yellow-400"
-                        : "text-slate-300 dark:text-slate-500"
+                        ? "text-clay-500 dark:text-clay-400"
+                        : "text-stone-300 dark:text-stone-600"
                     }`}
                   />
                 ))}
               </div>
-              <span className="ml-3 text-sm text-slate-700 dark:text-slate-200 font-medium">
-                {calculateAverageRating()} / 5 ({reviewCount}{" "}
-                {reviewCount === 1 ? "review" : "reviews"})
+              <span className="tabular-nums">
+                {calculateAverageRating()} / 5 · {reviewCount}{" "}
+                {reviewCount === 1 ? "review" : "reviews"}
               </span>
             </div>
 
-            {/* Price */}
-            <div className="mb-5">
-              <p
-                className={`text-3xl font-bold ${
-                  isFree
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-pink-600 dark:text-pink-400"
+            {/* Price & Stock */}
+            <div className="flex items-baseline gap-4">
+              <p className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8] tabular-nums">
+                ${Number(book.price).toFixed(2)}
+              </p>
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                  isOutOfStock
+                    ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                    : hasStockField && maxStock <= 5
+                    ? "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                    : "bg-sage-50 text-sage-600 dark:bg-sage-500/20 dark:text-sage-400"
                 }`}
               >
-                {isFree ? "Free" : `$${Number(book.price).toFixed(2)}`}
-              </p>
+                {isOutOfStock
+                  ? "Out of stock"
+                  : hasStockField && maxStock <= 5
+                  ? `Only ${maxStock} left`
+                  : "In stock"}
+              </span>
             </div>
 
             {/* Description */}
-            <p className="text-slate-600 dark:text-slate-300 mb-8 text-base sm:text-lg leading-relaxed">
-              {book.title}
-            </p>
+            <div className="border-y border-line dark:border-line-dark py-6 space-y-3">
+              <p className="text-stone-700 dark:text-stone-200 text-base leading-relaxed">
+                {book.description || book.title}
+              </p>
+              {book.description && book.title && book.description !== book.title && (
+                <p className="text-stone-500 dark:text-stone-400 text-sm">
+                  {book.title}
+                </p>
+              )}
+            </div>
 
-            {/* Quantity Controls */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-              <div className="flex items-center justify-center bg-slate-100 dark:bg-slate-700 rounded-full p-1.5 w-fit">
+            {/* Quantity & Actions */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
+              <div className="flex items-center justify-center bg-parchment dark:bg-umber border border-line dark:border-line-dark rounded-full p-1 w-fit">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
-                  disabled={quantity <= 1}
+                  disabled={quantity <= 1 || isOutOfStock}
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="p-2.5 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-full transition-colors disabled:opacity-40"
+                  className="p-2.5 hover:bg-white dark:hover:bg-umber-soft rounded-full transition-colors disabled:opacity-40"
                 >
-                  <FaMinus className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200" />
+                  <FaMinus className="w-3 h-3" />
                 </button>
-                <span className="w-12 text-center font-semibold text-slate-900 dark:text-white">
-                  {quantity}
+                <span className="w-11 text-center text-sm font-semibold tabular-nums">
+                  {isOutOfStock ? 0 : quantity}
                 </span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="p-2.5 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-full transition-colors"
+                  disabled={isOutOfStock || quantity >= maxStock}
+                  onClick={() => setQuantity(Math.min(maxStock, quantity + 1))}
+                  className="p-2.5 hover:bg-white dark:hover:bg-umber-soft rounded-full transition-colors disabled:opacity-40"
                 >
-                  <FaPlus className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200" />
+                  <FaPlus className="w-3 h-3" />
                 </button>
               </div>
 
-              {/* Add to Cart Button */}
               <button
                 type="button"
+                disabled={isOutOfStock}
                 onClick={handleAddToCart}
-                className="flex-1 py-3.5 px-8 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-semibold rounded-full shadow-lg flex items-center justify-center gap-3 transition-all duration-300 hover:shadow-pink-500/25"
+                className="btn-primary flex-1 !py-3.5 !px-8"
               >
-                <FaShoppingCart className="text-lg" />
+                <FaShoppingBag className="w-3.5 h-3.5" />
                 <span>
-                  {isFree
-                    ? "Add Free Book to Cart"
-                    : `Add to Cart — $${(Number(book.price) * quantity).toFixed(2)}`}
+                  {isOutOfStock
+                    ? "Out of Stock"
+                    : `Add to Bag — $${(Number(book.price) * quantity).toFixed(2)}`}
                 </span>
               </button>
 
-              {/* Wishlist Toggle Button */}
               <button
                 type="button"
                 onClick={handleWishlistToggle}
                 disabled={savingWishlist}
                 aria-label={savedInWishlist ? "Remove from wishlist" : "Save to wishlist"}
-                className={`py-3.5 px-6 rounded-full border-2 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50 ${
+                className={`btn-secondary !py-3.5 !px-6 ${
                   savedInWishlist
-                    ? "border-pink-500 bg-pink-50 text-pink-600 dark:bg-pink-500/15 dark:text-pink-300"
-                    : "border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:border-pink-400 hover:text-pink-600"
+                    ? "!border-clay-500 !bg-clay-50 !text-clay-600 dark:!bg-clay-500/15 dark:!text-clay-400 dark:!border-clay-400"
+                    : ""
                 }`}
               >
                 {savedInWishlist ? (
-                  <FaHeart className="w-4 h-4 text-pink-500" />
+                  <FaHeart className="w-3.5 h-3.5" />
                 ) : (
-                  <FaRegHeart className="w-4 h-4" />
+                  <FaRegHeart className="w-3.5 h-3.5" />
                 )}
                 <span>{savedInWishlist ? "Saved" : "Save"}</span>
               </button>
             </div>
+
+            {/* Print Metadata */}
+            {metaRows.length > 0 && (
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-line dark:border-line-dark">
+                {metaRows.map((row) => (
+                  <div key={row.label}>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                      {row.label}
+                    </dt>
+                    <dd className="text-sm font-medium text-ink dark:text-[#F4EFE8] mt-1 tabular-nums">
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
         </div>
-      </div>
 
-      {/* Reviews Section */}
-      <div className="mt-16">
-        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-8">
-          Customer Reviews
-        </h2>
+        {/* Reviews */}
+        <section className="mt-20 pt-14 border-t border-line dark:border-line-dark">
+          <div className="mb-8">
+            <p className="eyebrow mb-2">Reader Notes</p>
+            <h2 className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8]">
+              Customer Reviews
+            </h2>
+          </div>
 
-        {/* Review Form */}
-        {authUser && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              editingReview
-                ? handleEditReview(editingReview)
-                : handleSubmitReview(e);
-            }}
-            className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 mb-10 border border-gray-100 dark:border-gray-700"
-          >
-            <div className="mb-6">
-              <label className="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-3">
-                {editingReview ? "Edit Rating" : "Your Rating"}
-              </label>
-              <div className="flex gap-3">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className="focus:outline-none transform transition-transform hover:scale-110"
-                  >
-                    <FaStar
-                      className={`text-3xl ${
-                        star <= rating ? "text-yellow-400" : "text-gray-300"
-                      } transition-colors`}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-6">
-              <label className="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-3">
-                {editingReview ? "Edit Review" : "Your Review"}
-              </label>
-              <textarea
-                value={review}
-                onChange={(e) => setReview(e.target.value)}
-                className="w-full px-5 py-4 rounded-xl border border-gray-200 dark:border-gray-600 focus:ring-2 focus:ring-pink-500 focus:border-transparent dark:bg-gray-700 dark:text-white resize-none transition-all duration-300"
-                rows="4"
-                placeholder="Share your thoughts about this book..."
-                required
-              ></textarea>
-            </div>
-
-            <div className="flex gap-4">
-              <button
-                type="submit"
-                className="px-8 py-3 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg transition-all duration-300 hover:shadow-pink-500/25"
-              >
-                {editingReview ? "Update Review" : "Submit Review"}
-              </button>
-              {editingReview && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingReview(null);
-                    setReview("");
-                    setRating(5);
-                  }}
-                  className="px-8 py-3 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-semibold rounded-xl shadow-lg transition-all duration-300"
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-          </form>
-        )}
-
-        {/* Reviews List */}
-        <div className="space-y-6">
-          {book.reviews && book.reviews.length > 0 ? (
-            book.reviews.map((reviewItem) => (
-              <div
-                key={reviewItem._id}
-                className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-8 border border-gray-100 dark:border-gray-700 hover:shadow-xl transition-shadow duration-300"
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="font-bold text-lg text-gray-900 dark:text-white">
-                      {reviewItem.username}
-                    </p>
-                    <div className="flex items-center space-x-2">
-                      <div className="flex">
-                        {[...Array(5)].map((_, index) => (
-                          <FaStar
-                            key={index}
-                            className={
-                              index < reviewItem.rating
-                                ? "text-yellow-400"
-                                : "text-gray-300"
-                            }
-                          />
-                        ))}
-                      </div>
-                      <span className="text-sm text-gray-500 dark:text-gray-400">
-                        {new Date(reviewItem.createdAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                  </div>
-                  {authUser && authUser._id === reviewItem.userId && (
-                    <div className="flex space-x-2">
-                      <button
-                        type="button"
-                        aria-label="Edit review"
-                        onClick={() => handleEditClick(reviewItem)}
-                        className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-800"
-                      >
-                        <FaEdit />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Delete review"
-                        onClick={() => handleDeleteReview(reviewItem._id)}
-                        className="p-2 rounded-lg bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-800"
-                      >
-                        <FaTrash />
-                      </button>
-                    </div>
-                  )}
+          {authUser && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                editingReview
+                  ? handleEditReview(editingReview)
+                  : handleSubmitReview(e);
+              }}
+              className="surface-card p-6 sm:p-8 mb-10 space-y-5"
+            >
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2.5">
+                  {editingReview ? "Edit Rating" : "Your Rating"}
+                </label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRating(star)}
+                      aria-label={`Rate ${star} stars`}
+                      className="focus:outline-none transition-transform hover:scale-110"
+                    >
+                      <FaStar
+                        className={`text-2xl ${
+                          star <= rating
+                            ? "text-clay-500 dark:text-clay-400"
+                            : "text-stone-300 dark:text-stone-600"
+                        } transition-colors`}
+                      />
+                    </button>
+                  ))}
                 </div>
-                <p className="mt-4 text-gray-700 dark:text-gray-300">
-                  {reviewItem.review}
-                </p>
               </div>
-            ))
-          ) : (
-            <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-2xl shadow-lg">
-              <p className="text-gray-600 dark:text-gray-400 text-lg">
-                No reviews yet. Be the first to review!
-              </p>
-            </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+                  {editingReview ? "Edit Review" : "Your Review"}
+                </label>
+                <textarea
+                  value={review}
+                  onChange={(e) => setReview(e.target.value)}
+                  className="input-editorial resize-none"
+                  rows="4"
+                  placeholder="Share what stood out to you about this book..."
+                  required
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <button type="submit" className="btn-primary !px-7">
+                  {editingReview ? "Update Review" : "Submit Review"}
+                </button>
+                {editingReview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingReview(null);
+                      setReview("");
+                      setRating(5);
+                    }}
+                    className="btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
           )}
-        </div>
+
+          <div className="divide-y divide-line dark:divide-line-dark">
+            {book.reviews && book.reviews.length > 0 ? (
+              book.reviews.map((reviewItem) => (
+                <div key={reviewItem._id} className="py-7">
+                  <div className="flex justify-between items-start gap-4">
+                    <div>
+                      <p className="font-semibold text-ink dark:text-[#F4EFE8]">
+                        {reviewItem.username}
+                      </p>
+                      <div className="flex items-center gap-2.5 mt-1">
+                        <div className="flex gap-0.5">
+                          {[...Array(5)].map((_, index) => (
+                            <FaStar
+                              key={index}
+                              className={`w-3.5 h-3.5 ${
+                                index < reviewItem.rating
+                                  ? "text-clay-500 dark:text-clay-400"
+                                  : "text-stone-300 dark:text-stone-600"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-xs text-stone-500 dark:text-stone-400">
+                          {new Date(reviewItem.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+                    {authUser && authUser._id === reviewItem.userId && (
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          aria-label="Edit review"
+                          onClick={() => handleEditClick(reviewItem)}
+                          className="p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-parchment dark:hover:bg-umber"
+                        >
+                          <FaEdit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete review"
+                          onClick={() => handleDeleteReview(reviewItem._id)}
+                          className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15"
+                        >
+                          <FaTrash className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-3 text-sm sm:text-base text-stone-700 dark:text-stone-300 leading-relaxed">
+                    {reviewItem.review}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p className="py-10 text-center text-sm text-stone-500 dark:text-stone-400">
+                No reviews yet. Be the first reader to leave a note.
+              </p>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -1,63 +1,39 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { FaBook, FaUserGraduate, FaBookReader } from "react-icons/fa";
 import toast from "react-hot-toast";
 import Banner from "../components/Banner";
-import Freebook from "../components/Freebook";
+import FeaturedBooks from "../components/FeaturedBooks";
 import Footer from "../components/Footer";
-import Recommendations from '../components/Recomendations';
+import Recommendations from "../components/Recomendations";
 import apiClient from "../api/client";
 
-const StatCard = ({ icon: Icon, count, label }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5 }}
-    className="flex flex-col items-center p-6 bg-white dark:bg-slate-800 rounded-xl shadow-lg hover:shadow-xl transition-shadow"
-  >
-    <div className="p-4 bg-pink-50 dark:bg-pink-500/10 rounded-full mb-4">
-      <Icon className="w-8 h-8 text-pink-500" />
-    </div>
-    <h3 className="text-3xl font-bold mb-2 bg-gradient-to-r from-pink-500 to-purple-500 text-transparent bg-clip-text">
-      {count}+
-    </h3>
-    <p className="text-gray-600 dark:text-gray-300 text-center">{label}</p>
-  </motion.div>
-);
+const EDITORIAL_STATS = [
+  { value: "10,000+", label: "Curated titles across fiction & tech" },
+  { value: "50,000+", label: "Readers discovering their next book" },
+  { value: "100,000+", label: "Chapters read and reviewed" },
+];
 
-const FeatureSection = () => (
-  <section className="py-16 bg-slate-50 dark:bg-slate-900/50">
+const EditorialStats = () => (
+  <section className="py-16 bg-paper dark:bg-espresso border-b border-line dark:border-line-dark">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="text-center mb-12"
-      >
-        <h2 className="text-3xl md:text-4xl font-bold mb-4 bg-gradient-to-r from-pink-500 to-purple-500 text-transparent bg-clip-text">
-          Why Choose bookWonder?
-        </h2>
-        <p className="text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-          Join thousands of readers who trust bookWonder for their literary journey
-        </p>
-      </motion.div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        <StatCard
-          icon={FaBook}
-          count="10,000"
-          label="Books Available"
-        />
-        <StatCard
-          icon={FaUserGraduate}
-          count="50,000"
-          label="Active Readers"
-        />
-        <StatCard
-          icon={FaBookReader}
-          count="100,000"
-          label="Books Read"
-        />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x divide-line dark:divide-line-dark">
+        {EDITORIAL_STATS.map((stat, idx) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.45, delay: idx * 0.06 }}
+            className="md:px-10 first:md:pl-0 last:md:pr-0 text-center md:text-left"
+          >
+            <p className="font-display text-4xl font-medium text-ink dark:text-[#F4EFE8] tabular-nums">
+              {stat.value}
+            </p>
+            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1.5">
+              {stat.label}
+            </p>
+          </motion.div>
+        ))}
       </div>
     </div>
   </section>
@@ -88,49 +64,47 @@ const NewsletterSection = () => {
   };
 
   return (
-    <motion.section
-      initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-      className="py-16 bg-gradient-to-r from-pink-500 to-purple-500"
-    >
-      <div className="container mx-auto px-4">
-        <div className="max-w-3xl mx-auto text-center text-white">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4">
-            Stay Updated with Latest Books
-          </h2>
-          <p className="mb-8 opacity-90">
-            Subscribe to our newsletter and never miss new book releases and exclusive offers
-          </p>
-          <form onSubmit={handleSubscribe} className="flex flex-col sm:flex-row gap-4 max-w-lg mx-auto">
-            <input
-              type="email"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="flex-1 px-6 py-3 rounded-full text-gray-800 focus:outline-none focus:ring-2 focus:ring-white"
-              required
-            />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-8 py-3 bg-white text-pink-500 rounded-full font-semibold hover:bg-gray-100 transition-colors disabled:opacity-60"
-            >
-              {submitting ? "Subscribing..." : "Subscribe"}
-            </button>
-          </form>
-        </div>
+    <section className="py-20 bg-parchment/75 dark:bg-umber border-y border-line dark:border-line-dark">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <p className="eyebrow mb-3">The Sunday Reading List</p>
+        <h2 className="font-display text-3xl sm:text-4xl font-medium text-ink dark:text-[#F4EFE8] mb-4">
+          New releases &amp; quiet recommendations.
+        </h2>
+        <p className="text-stone-600 dark:text-stone-400 text-base mb-8 max-w-xl mx-auto leading-relaxed">
+          Receive occasional dispatches featuring curated print releases, reading notes, and seasonal offers—never clutter.
+        </p>
+        <form
+          onSubmit={handleSubscribe}
+          className="flex flex-col sm:flex-row gap-3 max-w-lg mx-auto"
+        >
+          <input
+            type="email"
+            aria-label="Newsletter email address"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input-editorial !rounded-full flex-1 !py-3 !px-5"
+            required
+          />
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn-primary !px-8 !py-3 shrink-0"
+          >
+            {submitting ? "Subscribing..." : "Subscribe"}
+          </button>
+        </form>
       </div>
-    </motion.section>
+    </section>
   );
 };
 
 function Home() {
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-900">
+    <div className="min-h-screen bg-paper dark:bg-espresso">
       <Banner />
-      <FeatureSection />
-      <Freebook />
+      <EditorialStats />
+      <FeaturedBooks />
       <NewsletterSection />
       <Recommendations />
       <Footer />

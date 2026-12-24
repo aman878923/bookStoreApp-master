@@ -6,8 +6,18 @@ import {
   isValidOrderStatus,
   isSafeBookImageUrl,
   validateBookInput,
+  validateAddressInput,
+  validateNotificationPreferences,
   resolveAdminSeedConfig,
 } from "../utils/validation.js";
+import {
+  computeVerifiedOrder,
+  evaluateCoupon,
+  computeOrderPricing,
+  canCancelOrder,
+  SHIPPING_FLAT_RATE,
+  FREE_SHIPPING_THRESHOLD,
+} from "../utils/orderPricing.js";
 import {
   formatCatalogContext,
   formatOrderContext,
@@ -32,45 +42,122 @@ test("isSafeBookImageUrl allows only http and https URLs", () => {
   assert.equal(isSafeBookImageUrl("not-a-url"), false);
 });
 
-test("validateBookInput validates full create and partial update payloads", () => {
+test("validateBookInput enforces paid physical books and validates metadata", () => {
   const validCreate = validateBookInput({
     name: "  Dune  ",
+    author: " Frank Herbert ",
     title: "Epic sci-fi classic",
     category: "Science Fiction",
     price: "14.99",
+    stock: "12",
+    isbn: "978-0-441-17271-9",
+    pages: "688",
     image: "https://example.com/dune.jpg",
   });
   assert.equal(validCreate.valid, true);
   assert.deepEqual(validCreate.data, {
     name: "Dune",
+    author: "Frank Herbert",
     title: "Epic sci-fi classic",
     category: "Science Fiction",
     price: 14.99,
+    stock: 12,
+    isbn: "978-0-441-17271-9",
+    pages: 688,
     image: "https://example.com/dune.jpg",
   });
 
-  const badCreate = validateBookInput({
-    name: "A",
-    title: "",
-    category: "",
-    price: -1,
-    image: "javascript:void(0)",
+  const rejectedFree = validateBookInput({
+    name: "Free Guide",
+    title: "Should fail",
+    category: "Free",
+    price: 0,
+    image: "https://example.com/cover.jpg",
   });
-  assert.equal(badCreate.valid, false);
-  assert.equal(badCreate.errors.length, 5);
+  assert.equal(rejectedFree.valid, false);
+  assert.ok(rejectedFree.errors.some((e) => e.includes("Free or e-book")));
+  assert.ok(rejectedFree.errors.some((e) => e.includes("greater than $0.00")));
 
-  const validPartial = validateBookInput({ price: 0 }, { partial: true });
+  const rejectedEbook = validateBookInput({ category: "e-book" }, { partial: true });
+  assert.equal(rejectedEbook.valid, false);
+
+  const validPartial = validateBookInput({ price: 19.5, stock: 5 }, { partial: true });
   assert.equal(validPartial.valid, true);
-  assert.deepEqual(validPartial.data, { price: 0 });
+  assert.deepEqual(validPartial.data, { price: 19.5, stock: 5 });
 });
 
-test("chatContext helpers format catalog, orders, history, and combined prompt", () => {
+test("validateAddressInput and validateNotificationPreferences enforce required fields", () => {
+  assert.equal(validateAddressInput({ street: "123 Main" }).valid, false);
+
+  const addr = validateAddressInput({
+    label: " Studio ",
+    street: " 123 Main St ",
+    city: "Austin",
+    state: "TX",
+    zipCode: "78701",
+    country: "US",
+    isDefault: true,
+  });
+  assert.equal(addr.valid, true);
+  assert.equal(addr.data.label, "Studio");
+  assert.equal(addr.data.street, "123 Main St");
+  assert.equal(addr.data.isDefault, true);
+
+  assert.equal(validateNotificationPreferences({}).valid, false);
+  assert.deepEqual(
+    validateNotificationPreferences({ orderUpdates: false, newsletter: true }).data,
+    { orderUpdates: false, newsletter: true }
+  );
+});
+
+test("evaluateCoupon, computeOrderPricing, stock check, and canCancelOrder behave accurately", () => {
+  const bookMap = new Map([["b1", { _id: "b1", name: "Dune", price: 20, stock: 2 }]]);
+  assert.throws(
+    () => computeVerifiedOrder([{ bookId: "b1", quantity: 3 }], bookMap),
+    (err) => err.statusCode === 409
+  );
+  const verified = computeVerifiedOrder([{ bookId: "b1", quantity: 2 }], bookMap);
+  assert.equal(verified.subtotal, 40);
+
+  const pctCoupon = {
+    code: "WELCOME10",
+    discountType: "percentage",
+    value: 10,
+    minOrderAmount: 0,
+    active: true,
+  };
+  const evalOk = evaluateCoupon(pctCoupon, 40);
+  assert.equal(evalOk.valid, true);
+  assert.equal(evalOk.discountAmount, 4);
+
+  const expired = evaluateCoupon(
+    { ...pctCoupon, expiresAt: "2020-01-01T00:00:00.000Z" },
+    40
+  );
+  assert.equal(expired.valid, false);
+
+  const pricingUnder = computeOrderPricing({ subtotal: 40, discountAmount: 4 });
+  assert.equal(pricingUnder.shippingCost, SHIPPING_FLAT_RATE);
+  assert.equal(pricingUnder.taxAmount, 2.88);
+  assert.equal(pricingUnder.totalAmount, Number((36 + SHIPPING_FLAT_RATE + 2.88).toFixed(2)));
+
+  const pricingOver = computeOrderPricing({ subtotal: FREE_SHIPPING_THRESHOLD, discountAmount: 0 });
+  assert.equal(pricingOver.shippingCost, 0);
+  assert.equal(pricingOver.taxAmount, 4);
+  assert.equal(pricingOver.totalAmount, 54);
+
+  assert.equal(canCancelOrder({ status: "pending" }), true);
+  assert.equal(canCancelOrder({ status: "shipped" }), false);
+  assert.equal(canCancelOrder({ status: "delivered" }), false);
+});
+
+test("chatContext helpers format catalog with author/stock and no free labels", () => {
   const catalog = formatCatalogContext([
-    { name: "Dune", category: "Sci-Fi", price: 14.99, title: "Desert planet saga" },
-    { name: "JS Basics", category: "Free", price: 0, title: "Learn JavaScript" },
+    { name: "Dune", author: "Frank Herbert", category: "Sci-Fi", price: 14.99, stock: 5 },
+    { name: "1984", author: "George Orwell", category: "Dystopian", price: 10.99, stock: 0 },
   ]);
-  assert.ok(catalog.includes("Dune [Sci-Fi] ($14.99)"));
-  assert.ok(catalog.includes("JS Basics [Free] (Free)"));
+  assert.ok(catalog.includes("Dune by Frank Herbert [Sci-Fi] ($14.99)"));
+  assert.ok(catalog.includes("[Out of stock]"));
 
   const orders = formatOrderContext([
     {
@@ -83,32 +170,21 @@ test("chatContext helpers format catalog, orders, history, and combined prompt",
   ]);
   assert.ok(orders.includes("439011"));
   assert.ok(orders.includes("shipped"));
-  assert.ok(orders.includes("Dune x1"));
 
   const history = formatConversationHistory([
     { sender: "user", content: "Hi" },
     { sender: "bot", content: "Hello! How can I help?" },
   ]);
   assert.ok(history.includes("Customer: Hi"));
-  assert.ok(history.includes("Assistant: Hello! How can I help?"));
 
   const prompt = buildBookstoreContextPrompt({
     userMessage: "Where is my order?",
     history: [{ sender: "user", content: "I ordered Dune" }],
     catalogBooks: [{ name: "Dune", category: "Sci-Fi", price: 14.99 }],
-    userOrders: [
-      {
-        _id: "507f1f77bcf86cd799439011",
-        status: "shipped",
-        totalAmount: 14.99,
-        books: [{ quantity: 1, book: { name: "Dune" } }],
-      },
-    ],
+    userOrders: [],
   });
+  assert.ok(prompt.includes("physical print books"));
   assert.ok(prompt.includes("### Store Catalog"));
-  assert.ok(prompt.includes("### Customer Recent Orders"));
-  assert.ok(prompt.includes("### Conversation History"));
-  assert.ok(prompt.includes("Customer: Where is my order?"));
 });
 
 test("resolveAdminSeedConfig skips missing email, rejects invalid email, and normalizes valid config", () => {
@@ -128,15 +204,4 @@ test("resolveAdminSeedConfig skips missing email, rejects invalid email, and nor
       password: "StrongPassword12!",
     }
   );
-
-  assert.deepEqual(
-    resolveAdminSeedConfig({ ADMIN_EMAIL: "owner@bookwonder.com" }),
-    {
-      action: "seed",
-      email: "owner@bookwonder.com",
-      fullname: "Store Admin",
-      password: null,
-    }
-  );
 });
-

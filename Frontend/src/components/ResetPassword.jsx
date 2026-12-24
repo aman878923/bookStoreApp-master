@@ -36,14 +36,15 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 pt-20">
-      <div className="bg-white dark:bg-gray-800 p-8 max-w-md w-full rounded-xl shadow-xl border border-gray-200 dark:border-gray-700">
-        <h2 className="text-3xl font-extrabold text-center text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-purple-600 mb-6">
-          Set New Password
-        </h2>
+    <div className="min-h-screen flex items-center justify-center py-24 px-4 bg-paper dark:bg-espresso">
+      <div className="surface-card p-8 sm:p-10 max-w-md w-full shadow-lift dark:shadow-dark-lift">
+        <p className="eyebrow mb-2">Account Security</p>
+        <h1 className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8] mb-6">
+          Set new password
+        </h1>
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
               New Password
             </label>
             <input
@@ -51,12 +52,12 @@ const ResetPassword = () => {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="8+ chars, upper, 2 digits, 1 symbol"
-              className="block w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+              className="input-editorial"
               required
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
               Confirm Password
             </label>
             <input
@@ -64,14 +65,14 @@ const ResetPassword = () => {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter password"
-              className="block w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+              className="input-editorial"
               required
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="w-full px-4 py-3 text-sm font-medium text-white bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 rounded-lg transition-all duration-300 disabled:opacity-50"
+            className="btn-primary w-full !py-3"
           >
             {submitting ? "Resetting..." : "Reset Password"}
           </button>

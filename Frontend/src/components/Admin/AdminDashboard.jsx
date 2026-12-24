@@ -23,11 +23,11 @@ const ORDER_STATUSES = [
 ];
 
 const STATUS_BADGES = {
-  pending: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
-  processing: "bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300",
-  shipped: "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300",
-  delivered: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300",
-  cancelled: "bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300",
+  pending: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  processing: "bg-stone-100 text-stone-700 dark:bg-stone-700 dark:text-stone-200",
+  shipped: "bg-clay-50 text-clay-600 dark:bg-clay-500/20 dark:text-clay-400",
+  delivered: "bg-sage-50 text-sage-600 dark:bg-sage-500/20 dark:text-sage-400",
+  cancelled: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400",
 };
 
 const MONTH_NAMES = [
@@ -48,22 +48,28 @@ const MONTH_NAMES = [
 
 const EMPTY_BOOK_FORM = {
   name: "",
+  author: "",
   title: "",
+  description: "",
   category: "",
-  price: "0",
+  price: "14.99",
+  stock: "25",
+  isbn: "",
+  publisher: "",
+  pages: "",
   image: "",
 };
 
 const StatCard = ({ icon: Icon, label, value, accent }) => (
-  <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm flex items-center gap-4">
-    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white ${accent}`}>
-      <Icon className="w-5 h-5" />
+  <div className="surface-card p-6 flex items-center gap-4">
+    <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${accent}`}>
+      <Icon className="w-4 h-4" />
     </div>
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
         {label}
       </p>
-      <p className="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
+      <p className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8] mt-0.5 tabular-nums">
         {value}
       </p>
     </div>
@@ -178,6 +184,8 @@ const AdminDashboard = () => {
     return books.filter(
       (b) =>
         b.name?.toLowerCase().includes(query) ||
+        b.author?.toLowerCase().includes(query) ||
+        b.isbn?.toLowerCase().includes(query) ||
         b.category?.toLowerCase().includes(query) ||
         b.title?.toLowerCase().includes(query)
     );
@@ -198,9 +206,15 @@ const AdminDashboard = () => {
     setEditingBook(book);
     setBookForm({
       name: book.name || "",
+      author: book.author || "",
       title: book.title || "",
+      description: book.description || "",
       category: book.category || "",
-      price: String(book.price ?? 0),
+      price: String(book.price ?? 14.99),
+      stock: String(book.stock ?? 25),
+      isbn: book.isbn || "",
+      publisher: book.publisher || "",
+      pages: book.pages ? String(book.pages) : "",
       image: book.image || "",
     });
     setModalOpen(true);
@@ -212,9 +226,15 @@ const AdminDashboard = () => {
       setSavingBook(true);
       const payload = {
         name: bookForm.name.trim(),
+        author: bookForm.author.trim() || "Unknown Author",
         title: bookForm.title.trim(),
+        description: bookForm.description.trim(),
         category: bookForm.category.trim(),
         price: Number(bookForm.price),
+        stock: Number(bookForm.stock),
+        isbn: bookForm.isbn.trim(),
+        publisher: bookForm.publisher.trim(),
+        pages: bookForm.pages ? Number(bookForm.pages) : null,
         image: bookForm.image.trim(),
       };
 
@@ -281,48 +301,41 @@ const AdminDashboard = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pt-28 pb-16 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-paper dark:bg-espresso pt-28 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-line dark:border-line-dark">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-              Admin Dashboard
+            <p className="eyebrow mb-2">Store Management</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-medium text-ink dark:text-[#F4EFE8]">
+              Admin Console
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1">
               Manage your catalog, fulfill orders in real time, and track store performance.
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={loadAdminData}
-              className="px-4 py-2 rounded-full border border-slate-300 dark:border-slate-600 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
+            <button type="button" onClick={loadAdminData} className="btn-secondary !py-2.5 !px-5">
               Refresh
             </button>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white text-sm font-semibold shadow hover:opacity-95"
-            >
-              <FaPlus className="w-3.5 h-3.5" />
+            <button type="button" onClick={openCreateModal} className="btn-accent !py-2.5 !px-5">
+              <FaPlus className="w-3 h-3" />
               <span>Add Book</span>
             </button>
           </div>
         </div>
 
         {/* Tab Bar */}
-        <div className="flex flex-wrap gap-2 bg-white dark:bg-slate-800 p-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm w-fit">
+        <div className="flex flex-wrap gap-1.5 bg-parchment/70 dark:bg-umber p-1.5 rounded-full border border-line dark:border-line-dark w-fit">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+              className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors ${
                 activeTab === tab.id
-                  ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  ? "bg-ink text-paper dark:bg-[#F4EFE8] dark:text-espresso"
+                  : "text-stone-600 dark:text-stone-300 hover:text-ink dark:hover:text-[#F4EFE8]"
               }`}
             >
               {tab.label}
@@ -333,10 +346,7 @@ const AdminDashboard = () => {
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-28 rounded-2xl bg-slate-200/70 dark:bg-slate-800 animate-pulse"
-              />
+              <div key={i} className="h-28 rounded-2xl bg-parchment/80 dark:bg-umber animate-pulse" />
             ))}
           </div>
         ) : (
@@ -349,53 +359,53 @@ const AdminDashboard = () => {
                     icon={FaChartLine}
                     label="Total Revenue"
                     value={`$${totalRevenue.toFixed(2)}`}
-                    accent="bg-gradient-to-br from-emerald-500 to-teal-600"
+                    accent="bg-sage-50 text-sage-600 dark:bg-sage-500/20 dark:text-sage-400"
                   />
                   <StatCard
                     icon={FaShoppingBag}
                     label="Total Orders"
                     value={stats.orders}
-                    accent="bg-gradient-to-br from-pink-500 to-rose-600"
+                    accent="bg-clay-50 text-clay-600 dark:bg-clay-500/20 dark:text-clay-400"
                   />
                   <StatCard
                     icon={FaBook}
-                    label="Books in Catalog"
+                    label="Catalog Titles"
                     value={stats.books}
-                    accent="bg-gradient-to-br from-purple-500 to-indigo-600"
+                    accent="bg-parchment text-ink dark:bg-umber-soft dark:text-[#F4EFE8]"
                   />
                   <StatCard
                     icon={FaUsers}
                     label="Registered Users"
                     value={stats.users}
-                    accent="bg-gradient-to-br from-sky-500 to-blue-600"
+                    accent="bg-stone-100 text-stone-700 dark:bg-stone-700 dark:text-stone-200"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Monthly Revenue */}
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
+                  <div className="surface-card p-6 sm:p-7">
+                    <h2 className="font-display text-xl font-medium text-ink dark:text-[#F4EFE8] mb-5">
                       Monthly Revenue
                     </h2>
                     {stats.revenue.length === 0 ? (
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                      <p className="text-sm text-stone-500 dark:text-stone-400">
                         No revenue data yet.
                       </p>
                     ) : (
-                      <div className="space-y-3">
+                      <div className="space-y-3.5">
                         {stats.revenue.map((entry, idx) => {
                           const monthIdx = entry._id?.month || 0;
                           const amt = Number(entry.amount || 0);
                           const pct = Math.max(4, Math.round((amt / maxMonthlyRevenue) * 100));
                           return (
-                            <div key={`${monthIdx}-${idx}`} className="space-y-1">
-                              <div className="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
+                            <div key={`${monthIdx}-${idx}`} className="space-y-1.5">
+                              <div className="flex justify-between text-xs font-medium text-stone-600 dark:text-stone-300 tabular-nums">
                                 <span>{MONTH_NAMES[monthIdx] || `Month ${monthIdx}`}</span>
                                 <span>${amt.toFixed(2)}</span>
                               </div>
-                              <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
+                              <div className="h-2 rounded-full bg-parchment dark:bg-umber-soft overflow-hidden">
                                 <div
-                                  className="h-full rounded-full bg-gradient-to-r from-pink-500 to-purple-600"
+                                  className="h-full rounded-full bg-clay-500 dark:bg-clay-400"
                                   style={{ width: `${pct}%` }}
                                 />
                               </div>
@@ -407,25 +417,25 @@ const AdminDashboard = () => {
                   </div>
 
                   {/* Recent Orders */}
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+                  <div className="surface-card p-6 sm:p-7">
                     <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      <h2 className="font-display text-xl font-medium text-ink dark:text-[#F4EFE8]">
                         Recent Orders
                       </h2>
                       <button
                         type="button"
                         onClick={() => setActiveTab("orders")}
-                        className="text-xs font-semibold text-pink-600 dark:text-pink-400 hover:underline"
+                        className="text-xs font-semibold text-clay-600 dark:text-clay-400 hover:underline"
                       >
                         Manage all →
                       </button>
                     </div>
                     {orders.length === 0 ? (
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                      <p className="text-sm text-stone-500 dark:text-stone-400">
                         No orders yet.
                       </p>
                     ) : (
-                      <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                      <div className="divide-y divide-line dark:divide-line-dark">
                         {orders.slice(0, 5).map((order) => (
                           <div
                             key={order._id}
@@ -434,16 +444,16 @@ const AdminDashboard = () => {
                             <div className="min-w-0">
                               <Link
                                 to={`/orders/${order._id}`}
-                                className="font-semibold text-slate-900 dark:text-white hover:text-pink-600 truncate block"
+                                className="font-medium text-ink dark:text-[#F4EFE8] hover:text-clay-600 dark:hover:text-clay-400 truncate block"
                               >
                                 #{String(order._id).slice(-6)} · {order.user?.fullname || "Customer"}
                               </Link>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                              <p className="text-xs text-stone-500 dark:text-stone-400">
                                 {new Date(order.createdAt).toLocaleDateString()}
                               </p>
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
-                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                              <span className="font-semibold text-ink dark:text-[#F4EFE8] tabular-nums">
                                 ${Number(order.totalAmount || 0).toFixed(2)}
                               </span>
                               <span
@@ -465,58 +475,74 @@ const AdminDashboard = () => {
 
             {/* Books Tab */}
             {activeTab === "books" && (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <div className="surface-card overflow-hidden">
+                <div className="p-4 border-b border-line dark:border-line-dark flex flex-wrap items-center justify-between gap-3">
                   <input
                     type="search"
                     value={bookSearch}
                     onChange={(e) => setBookSearch(e.target.value)}
                     placeholder="Search catalog..."
-                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-sm text-slate-900 dark:text-white w-full sm:w-72"
+                    className="input-editorial !rounded-full !py-2 sm:w-72"
                   />
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
                     {filteredBooks.length} {filteredBooks.length === 1 ? "book" : "books"}
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50 dark:bg-slate-700/60 text-xs uppercase text-slate-500 dark:text-slate-300">
+                    <thead className="bg-parchment/60 dark:bg-umber-soft text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       <tr>
                         <th className="px-5 py-3">Book</th>
                         <th className="px-5 py-3">Category</th>
                         <th className="px-5 py-3">Price</th>
+                        <th className="px-5 py-3">Stock</th>
                         <th className="px-5 py-3">Reviews</th>
                         <th className="px-5 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                      {filteredBooks.map((book) => (
-                        <tr key={book._id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30">
+                    <tbody className="divide-y divide-line dark:divide-line-dark">
+                      {filteredBooks.map((book) => {
+                        const stockCount = Number(book.stock ?? 0);
+                        return (
+                        <tr key={book._id} className="hover:bg-parchment/35 dark:hover:bg-umber-soft/50 transition-colors">
                           <td className="px-5 py-3">
                             <div className="flex items-center gap-3 min-w-[220px]">
                               <img
                                 src={book.image}
                                 alt={book.name}
                                 onError={handleBookImageError}
-                                className="w-10 h-14 object-cover rounded-lg shrink-0"
+                                className="w-10 h-14 object-cover rounded-lg border border-line dark:border-line-dark shrink-0"
                               />
                               <div className="min-w-0">
-                                <p className="font-semibold text-slate-900 dark:text-white truncate">
+                                <p className="font-medium text-ink dark:text-[#F4EFE8] truncate">
                                   {book.name}
                                 </p>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
-                                  {book.title}
+                                <p className="text-xs text-stone-500 dark:text-stone-400 truncate max-w-xs">
+                                  {book.author ? `${book.author}` : book.title}
                                 </p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
+                          <td className="px-5 py-3 text-stone-600 dark:text-stone-300">
                             {book.category}
                           </td>
-                          <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
-                            {Number(book.price) === 0 ? "Free" : `$${Number(book.price).toFixed(2)}`}
+                          <td className="px-5 py-3 font-semibold text-ink dark:text-[#F4EFE8] tabular-nums">
+                            ${Number(book.price).toFixed(2)}
                           </td>
-                          <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
+                          <td className="px-5 py-3 tabular-nums">
+                            <span
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                                stockCount <= 0
+                                  ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                                  : stockCount <= 5
+                                  ? "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                                  : "bg-sage-50 text-sage-600 dark:bg-sage-500/20 dark:text-sage-400"
+                              }`}
+                            >
+                              {stockCount}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-stone-500 dark:text-stone-400 tabular-nums">
                             {Array.isArray(book.reviews) ? book.reviews.length : 0}
                           </td>
                           <td className="px-5 py-3 text-right whitespace-nowrap">
@@ -524,9 +550,9 @@ const AdminDashboard = () => {
                               type="button"
                               onClick={() => openEditModal(book)}
                               aria-label={`Edit ${book.name}`}
-                              className="p-2 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15 mr-1"
+                              className="p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-parchment dark:hover:bg-umber-soft mr-1"
                             >
-                              <FaEdit />
+                              <FaEdit className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
@@ -534,11 +560,12 @@ const AdminDashboard = () => {
                               aria-label={`Delete ${book.name}`}
                               className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15"
                             >
-                              <FaTrash />
+                              <FaTrash className="w-3.5 h-3.5" />
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -547,31 +574,32 @@ const AdminDashboard = () => {
 
             {/* Orders Tab */}
             {activeTab === "orders" && (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <div className="surface-card overflow-hidden">
+                <div className="p-4 border-b border-line dark:border-line-dark flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-2">
                     {["all", ...ORDER_STATUSES].map((status) => (
                       <button
                         key={status}
                         type="button"
                         onClick={() => setOrderFilter(status)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize transition-colors ${
+                        className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors border ${
                           orderFilter === status
-                            ? "bg-pink-500 text-white"
-                            : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                            ? "bg-ink text-paper border-ink dark:bg-[#F4EFE8] dark:text-espresso dark:border-[#F4EFE8]"
+                            : "border-line dark:border-[#38322C] text-stone-600 dark:text-stone-300 hover:border-ink"
                         }`}
                       >
                         {status}
                       </button>
                     ))}
                   </div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Live updates enabled
+                  <span className="inline-flex items-center gap-1.5 text-xs text-sage-600 dark:text-sage-400 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sage-500 dark:bg-sage-400" />
+                    Live updates active
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50 dark:bg-slate-700/60 text-xs uppercase text-slate-500 dark:text-slate-300">
+                    <thead className="bg-parchment/60 dark:bg-umber-soft text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       <tr>
                         <th className="px-5 py-3">Order</th>
                         <th className="px-5 py-3">Customer</th>
@@ -581,34 +609,34 @@ const AdminDashboard = () => {
                         <th className="px-5 py-3 text-right">Details</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    <tbody className="divide-y divide-line dark:divide-line-dark">
                       {filteredOrders.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-5 py-10 text-center text-slate-500 dark:text-slate-400">
+                          <td colSpan={6} className="px-5 py-10 text-center text-stone-500 dark:text-stone-400">
                             No orders match this filter.
                           </td>
                         </tr>
                       ) : (
                         filteredOrders.map((order) => (
-                          <tr key={order._id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30">
-                            <td className="px-5 py-3 font-mono text-xs text-slate-700 dark:text-slate-300">
+                          <tr key={order._id} className="hover:bg-parchment/35 dark:hover:bg-umber-soft/50 transition-colors">
+                            <td className="px-5 py-3 font-mono text-xs text-ink dark:text-[#F4EFE8]">
                               #{String(order._id).slice(-6)}
-                              <div className="text-[11px] font-sans text-slate-400">
+                              <div className="text-[11px] font-sans text-stone-400">
                                 {new Date(order.createdAt).toLocaleDateString()}
                               </div>
                             </td>
                             <td className="px-5 py-3">
-                              <p className="font-medium text-slate-900 dark:text-white">
+                              <p className="font-medium text-ink dark:text-[#F4EFE8]">
                                 {order.user?.fullname || "Unknown"}
                               </p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                              <p className="text-xs text-stone-500 dark:text-stone-400">
                                 {order.user?.email || ""}
                               </p>
                             </td>
-                            <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
+                            <td className="px-5 py-3 text-stone-600 dark:text-stone-300 tabular-nums">
                               {(order.books || []).reduce((sum, i) => sum + Number(i.quantity || 0), 0)}
                             </td>
-                            <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white">
+                            <td className="px-5 py-3 font-semibold text-ink dark:text-[#F4EFE8] tabular-nums">
                               ${Number(order.totalAmount || 0).toFixed(2)}
                             </td>
                             <td className="px-5 py-3">
@@ -617,7 +645,7 @@ const AdminDashboard = () => {
                                 disabled={updatingOrderId === order._id}
                                 onChange={(e) => handleStatusChange(order._id, e.target.value)}
                                 aria-label={`Status for order ${order._id}`}
-                                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-xs font-semibold capitalize disabled:opacity-50"
+                                className="input-editorial !w-auto !py-1.5 !px-3 !text-xs font-medium capitalize"
                               >
                                 {ORDER_STATUSES.map((s) => (
                                   <option key={s} value={s}>
@@ -629,7 +657,7 @@ const AdminDashboard = () => {
                             <td className="px-5 py-3 text-right">
                               <Link
                                 to={`/orders/${order._id}`}
-                                className="text-xs font-semibold text-pink-600 dark:text-pink-400 hover:underline"
+                                className="text-xs font-semibold text-clay-600 dark:text-clay-400 hover:underline"
                               >
                                 View →
                               </Link>
@@ -645,10 +673,10 @@ const AdminDashboard = () => {
 
             {/* Users Tab */}
             {activeTab === "users" && (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+              <div className="surface-card overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50 dark:bg-slate-700/60 text-xs uppercase text-slate-500 dark:text-slate-300">
+                    <thead className="bg-parchment/60 dark:bg-umber-soft text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400">
                       <tr>
                         <th className="px-5 py-3">Name</th>
                         <th className="px-5 py-3">Email</th>
@@ -656,27 +684,27 @@ const AdminDashboard = () => {
                         <th className="px-5 py-3">Joined</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    <tbody className="divide-y divide-line dark:divide-line-dark">
                       {recentUsers.map((u) => (
-                        <tr key={u._id}>
-                          <td className="px-5 py-3 font-medium text-slate-900 dark:text-white">
+                        <tr key={u._id} className="hover:bg-parchment/35 dark:hover:bg-umber-soft/50 transition-colors">
+                          <td className="px-5 py-3 font-medium text-ink dark:text-[#F4EFE8]">
                             {u.fullname}
                           </td>
-                          <td className="px-5 py-3 text-slate-600 dark:text-slate-300">
+                          <td className="px-5 py-3 text-stone-600 dark:text-stone-300">
                             {u.email}
                           </td>
                           <td className="px-5 py-3">
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
                                 u.role === "admin"
-                                  ? "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300"
-                                  : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                                  ? "bg-clay-50 text-clay-600 dark:bg-clay-500/20 dark:text-clay-400"
+                                  : "bg-parchment text-stone-700 dark:bg-umber-soft dark:text-stone-300"
                               }`}
                             >
                               {u.role || "user"}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
+                          <td className="px-5 py-3 text-stone-500 dark:text-stone-400">
                             {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}
                           </td>
                         </tr>
@@ -696,28 +724,44 @@ const AdminDashboard = () => {
           role="dialog"
           aria-modal="true"
           aria-label={editingBook ? "Edit Book" : "Add Book"}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-espresso/60 backdrop-blur-sm p-4"
         >
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg p-6 space-y-5">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+          <div className="surface-card shadow-lift dark:shadow-dark-lift w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-5">
+            <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8]">
               {editingBook ? "Edit Book" : "Add New Book"}
             </h2>
             <form onSubmit={handleSaveBook} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Title / Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={bookForm.name}
-                  onChange={(e) => setBookForm((prev) => ({ ...prev, name: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm"
-                />
-              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                    Title / Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bookForm.name}
+                    onChange={(e) => setBookForm((prev) => ({ ...prev, name: e.target.value }))}
+                    className="input-editorial"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                    Author
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bookForm.author}
+                    onChange={(e) => setBookForm((prev) => ({ ...prev, author: e.target.value }))}
+                    placeholder="e.g., Harper Lee"
+                    className="input-editorial"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
                     Category
                   </label>
                   <input
@@ -725,39 +769,106 @@ const AdminDashboard = () => {
                     required
                     value={bookForm.category}
                     onChange={(e) => setBookForm((prev) => ({ ...prev, category: e.target.value }))}
-                    placeholder="Fiction, Free, Sci-Fi..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm"
+                    placeholder="Fiction, Classics, Sci-Fi..."
+                    className="input-editorial"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
                     Price ($)
                   </label>
                   <input
                     type="number"
-                    min="0"
+                    min="0.01"
                     step="0.01"
                     required
                     value={bookForm.price}
                     onChange={(e) => setBookForm((prev) => ({ ...prev, price: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm"
+                    className="input-editorial tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                    Stock Qty
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={bookForm.stock}
+                    onChange={(e) => setBookForm((prev) => ({ ...prev, stock: e.target.value }))}
+                    className="input-editorial tabular-nums"
                   />
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                    ISBN
+                  </label>
+                  <input
+                    type="text"
+                    value={bookForm.isbn}
+                    onChange={(e) => setBookForm((prev) => ({ ...prev, isbn: e.target.value }))}
+                    placeholder="978-0-..."
+                    className="input-editorial"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                    Publisher
+                  </label>
+                  <input
+                    type="text"
+                    value={bookForm.publisher}
+                    onChange={(e) => setBookForm((prev) => ({ ...prev, publisher: e.target.value }))}
+                    className="input-editorial"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                    Pages
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={bookForm.pages}
+                    onChange={(e) => setBookForm((prev) => ({ ...prev, pages: e.target.value }))}
+                    className="input-editorial tabular-nums"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  Description
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                  Short Summary
                 </label>
-                <textarea
-                  rows="3"
+                <input
+                  type="text"
                   required
                   value={bookForm.title}
                   onChange={(e) => setBookForm((prev) => ({ ...prev, title: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm resize-none"
+                  className="input-editorial"
                 />
               </div>
+
               <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
+                  Full Description (Optional)
+                </label>
+                <textarea
+                  rows="3"
+                  value={bookForm.description}
+                  onChange={(e) => setBookForm((prev) => ({ ...prev, description: e.target.value }))}
+                  className="input-editorial resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-1.5">
                   Cover Image URL (http/https)
                 </label>
                 <input
@@ -766,22 +877,15 @@ const AdminDashboard = () => {
                   value={bookForm.image}
                   onChange={(e) => setBookForm((prev) => ({ ...prev, image: e.target.value }))}
                   placeholder="https://example.com/cover.jpg"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm"
+                  className="input-editorial"
                 />
               </div>
+
               <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-5 py-2 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium"
-                >
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary !py-2.5 !px-5">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={savingBook}
-                  className="px-6 py-2 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white text-sm font-semibold disabled:opacity-50"
-                >
+                <button type="submit" disabled={savingBook} className="btn-accent !py-2.5 !px-6">
                   {savingBook ? "Saving..." : editingBook ? "Save Changes" : "Create Book"}
                 </button>
               </div>

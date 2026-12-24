@@ -1,36 +1,67 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
+import { FaTag, FaTimes } from "react-icons/fa";
+import { useAuth } from "../context/AuthProvider";
 import apiClient from "../api/client";
+import { computeOrderTotals } from "../utils/pricing";
 
 const PAYMENT_OPTIONS = [
   { value: "credit_card", label: "Credit Card", desc: "Visa, Mastercard, Amex" },
-  { value: "debit_card", label: "Debit Card", desc: "Direct bank card payment" },
-  { value: "paypal", label: "PayPal", desc: "Fast checkout with PayPal" },
+  { value: "debit_card", label: "Debit Card", desc: "Direct bank card" },
+  { value: "paypal", label: "PayPal", desc: "Express wallet checkout" },
 ];
 
 const ADDRESS_FIELDS = [
-  { key: "street", label: "Street Address", placeholder: "123 Literary Lane", span: "md:col-span-2" },
-  { key: "city", label: "City", placeholder: "San Francisco", span: "" },
-  { key: "state", label: "State / Province", placeholder: "CA", span: "" },
-  { key: "zipCode", label: "ZIP / Postal Code", placeholder: "94107", span: "" },
-  { key: "country", label: "Country", placeholder: "United States", span: "" },
+  { key: "label", label: "Address Label", placeholder: "Home, Office...", span: "md:col-span-2", required: false },
+  { key: "street", label: "Street Address", placeholder: "123 Literary Lane", span: "md:col-span-2", required: true },
+  { key: "city", label: "City", placeholder: "San Francisco", span: "", required: true },
+  { key: "state", label: "State / Province", placeholder: "CA", span: "", required: true },
+  { key: "zipCode", label: "ZIP / Postal Code", placeholder: "94107", span: "", required: true },
+  { key: "country", label: "Country", placeholder: "United States", span: "", required: true },
 ];
+
+const EMPTY_ADDRESS = {
+  label: "Home",
+  street: "",
+  city: "",
+  state: "",
+  zipCode: "",
+  country: "",
+};
 
 const Checkout = () => {
   const navigate = useNavigate();
-  const { authUser, cartItems, clearCart } = useAuth();
+  const { authUser, cartItems, clearCart, refreshUser } = useAuth();
+  const savedAddresses = authUser?.addresses || [];
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderCompleted, setOrderCompleted] = useState(false);
-  const [shippingAddress, setShippingAddress] = useState({
-    street: "",
-    city: "",
-    state: "",
-    zipCode: "",
-    country: "",
+  const [selectedAddressId, setSelectedAddressId] = useState(() => {
+    const def = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+    return def?._id || "new";
   });
+  const [saveAddress, setSaveAddress] = useState(false);
+  const [shippingAddress, setShippingAddress] = useState(() => {
+    const def = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+    if (def) {
+      return {
+        label: def.label || "Home",
+        street: def.street || "",
+        city: def.city || "",
+        state: def.state || "",
+        zipCode: def.zipCode || "",
+        country: def.country || "",
+      };
+    }
+    return EMPTY_ADDRESS;
+  });
+
   const [paymentMethod, setPaymentMethod] = useState("credit_card");
+  const [cardLastFour, setCardLastFour] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   const validCartItems = (cartItems || []).filter((item) => item?.bookId);
 
@@ -40,13 +71,52 @@ const Checkout = () => {
     }
   }, [authUser, validCartItems.length, orderCompleted, navigate]);
 
-  const calculateTotal = () => {
-    return (
-      validCartItems.reduce(
-        (total, item) => total + Number(item.bookId?.price || 0) * Number(item.quantity || 0),
-        0
-      ) || 0
-    );
+  const subtotal =
+    validCartItems.reduce(
+      (total, item) => total + Number(item.bookId?.price || 0) * Number(item.quantity || 0),
+      0
+    ) || 0;
+
+  const totals = computeOrderTotals(subtotal, appliedCoupon?.discountAmount || 0);
+
+  const handleSelectSavedAddress = (addr) => {
+    setSelectedAddressId(addr._id);
+    setShippingAddress({
+      label: addr.label || "Home",
+      street: addr.street || "",
+      city: addr.city || "",
+      state: addr.state || "",
+      zipCode: addr.zipCode || "",
+      country: addr.country || "",
+    });
+    setSaveAddress(false);
+  };
+
+  const handleUseNewAddress = () => {
+    setSelectedAddressId("new");
+    setShippingAddress(EMPTY_ADDRESS);
+  };
+
+  const handleApplyCoupon = async () => {
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed) return;
+    try {
+      setApplyingCoupon(true);
+      const { data } = await apiClient.post("/order/validate-coupon", {
+        code: trimmed,
+        subtotal,
+      });
+      if (data?.success && data.coupon) {
+        setAppliedCoupon(data.coupon);
+        setCouponInput("");
+        toast.success(`Coupon ${data.coupon.code} applied`);
+      }
+    } catch (error) {
+      setAppliedCoupon(null);
+      toast.error(error.response?.data?.message || "Invalid coupon code");
+    } finally {
+      setApplyingCoupon(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -64,6 +134,8 @@ const Checkout = () => {
         books: orderItems,
         shippingAddress,
         paymentMethod,
+        couponCode: appliedCoupon?.code || undefined,
+        saveAddress: selectedAddressId === "new" && saveAddress,
       });
 
       if (!data?.success) {
@@ -73,7 +145,10 @@ const Checkout = () => {
 
       setOrderCompleted(true);
       await clearCart();
-      toast.success("Order placed successfully!");
+      if (selectedAddressId === "new" && saveAddress && refreshUser) {
+        refreshUser();
+      }
+      toast.success("Order placed successfully");
       navigate(`/order-success/${data.order._id}`);
     } catch (error) {
       setOrderCompleted(false);
@@ -85,31 +160,81 @@ const Checkout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pt-28 pb-16 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-paper dark:bg-espresso pt-28 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto">
-        <Link
-          to="/cart"
-          className="text-sm font-medium text-pink-600 dark:text-pink-400 hover:underline inline-block mb-2"
-        >
-          ← Back to Cart
-        </Link>
-        <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-8">
-          Checkout
-        </h1>
+        <div className="mb-8 pb-6 border-b border-line dark:border-line-dark">
+          <Link
+            to="/cart"
+            className="text-sm font-medium text-clay-600 dark:text-clay-400 hover:underline inline-block mb-2"
+          >
+            ← Back to Bag
+          </Link>
+          <h1 className="font-display text-3xl sm:text-4xl font-medium text-ink dark:text-[#F4EFE8]">
+            Checkout
+          </h1>
+        </div>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-6">
-            {/* Shipping */}
-            <div className="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-5">
-                Shipping Address
-              </h2>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7 space-y-6">
+            {/* Shipping Address */}
+            <div className="surface-card p-6 sm:p-8 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8]">
+                  Shipping address
+                </h2>
+                {savedAddresses.length > 0 && selectedAddressId !== "new" && (
+                  <button
+                    type="button"
+                    onClick={handleUseNewAddress}
+                    className="text-xs font-semibold text-clay-600 dark:text-clay-400 hover:underline"
+                  >
+                    + Use new address
+                  </button>
+                )}
+              </div>
+
+              {/* Saved address picker */}
+              {savedAddresses.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressId === addr._id;
+                    return (
+                      <button
+                        key={addr._id}
+                        type="button"
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className={`text-left p-4 rounded-xl border transition-all ${
+                          active
+                            ? "border-ink bg-parchment/80 dark:border-[#F4EFE8] dark:bg-umber-soft"
+                            : "border-line dark:border-[#38322C] hover:border-stone-400"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-ink dark:text-[#F4EFE8]">
+                            {addr.label || "Saved"}
+                          </span>
+                          {addr.isDefault && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sage-50 text-sage-600 dark:bg-sage-500/20 dark:text-sage-400">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
+                          {addr.street}, {addr.city}, {addr.state} {addr.zipCode}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Address Fields */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {ADDRESS_FIELDS.map(({ key, label, placeholder, span }) => (
+                {ADDRESS_FIELDS.map(({ key, label, placeholder, span, required }) => (
                   <div key={key} className={span}>
                     <label
                       htmlFor={`addr-${key}`}
-                      className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                      className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2"
                     >
                       {label}
                     </label>
@@ -117,25 +242,38 @@ const Checkout = () => {
                       id={`addr-${key}`}
                       type="text"
                       placeholder={placeholder}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500/40"
+                      className="input-editorial"
                       value={shippingAddress[key]}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setSelectedAddressId("new");
                         setShippingAddress((prev) => ({
                           ...prev,
                           [key]: e.target.value,
-                        }))
-                      }
-                      required
+                        }));
+                      }}
+                      required={required}
                     />
                   </div>
                 ))}
               </div>
+
+              {selectedAddressId === "new" && (
+                <label className="inline-flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={saveAddress}
+                    onChange={(e) => setSaveAddress(e.target.checked)}
+                    className="checkbox checkbox-sm rounded border-stone-400 checked:bg-clay-500 checked:border-clay-500"
+                  />
+                  <span>Save this address to my account for future orders</span>
+                </label>
+              )}
             </div>
 
-            {/* Payment */}
-            <div className="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-5">
-                Payment Method
+            {/* Payment Method */}
+            <div className="surface-card p-6 sm:p-8 space-y-5">
+              <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8]">
+                Payment method
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {PAYMENT_OPTIONS.map((opt) => {
@@ -143,10 +281,10 @@ const Checkout = () => {
                   return (
                     <label
                       key={opt.value}
-                      className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${
+                      className={`cursor-pointer p-4 rounded-xl border transition-all ${
                         selected
-                          ? "border-pink-500 bg-pink-50/70 dark:bg-pink-500/10"
-                          : "border-slate-200 dark:border-slate-700 hover:border-pink-300"
+                          ? "border-ink bg-parchment/80 dark:border-[#F4EFE8] dark:bg-umber-soft"
+                          : "border-line dark:border-[#38322C] hover:border-stone-400"
                       }`}
                     >
                       <input
@@ -157,63 +295,147 @@ const Checkout = () => {
                         onChange={(e) => setPaymentMethod(e.target.value)}
                         className="sr-only"
                       />
-                      <span className="block font-semibold text-sm text-slate-900 dark:text-white">
+                      <span className="block font-semibold text-sm text-ink dark:text-[#F4EFE8]">
                         {opt.label}
                       </span>
-                      <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      <span className="block text-xs text-stone-500 dark:text-stone-400 mt-1">
                         {opt.desc}
                       </span>
                     </label>
                   );
                 })}
               </div>
+
+              {(paymentMethod === "credit_card" || paymentMethod === "debit_card") && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-2">
+                    Card Reference (Demo Checkout — Last 4 Digits Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    inputMode="numeric"
+                    value={cardLastFour}
+                    onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, ""))}
+                    placeholder="4242"
+                    className="input-editorial max-w-[160px] tabular-nums"
+                  />
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5">
+                    Never enter real card numbers in demo mode. A payment reference is recorded server-side.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Summary */}
-          <div className="lg:col-span-1">
-            <div className="bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 sticky top-28 space-y-5">
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
-                Order Summary
+          {/* Summary & Coupon */}
+          <div className="lg:col-span-5">
+            <div className="surface-card p-6 sm:p-8 sticky top-28 space-y-5">
+              <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8]">
+                Order summary
               </h2>
-              <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-72 overflow-y-auto pr-1">
+
+              <div className="divide-y divide-line dark:divide-line-dark max-h-60 overflow-y-auto pr-1">
                 {validCartItems.map((item) => (
                   <div
                     key={item.bookId._id}
                     className="flex justify-between items-start gap-3 py-3 text-sm"
                   >
                     <div className="min-w-0">
-                      <h4 className="font-semibold text-slate-900 dark:text-white truncate">
+                      <h4 className="font-medium text-ink dark:text-[#F4EFE8] truncate">
                         {item.bookId.name}
                       </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Qty: {item.quantity}
+                      <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
+                        Qty {item.quantity}
                       </p>
                     </div>
-                    <span className="font-medium text-slate-800 dark:text-slate-200 shrink-0">
+                    <span className="font-medium text-ink dark:text-[#F4EFE8] shrink-0 tabular-nums">
                       ${(Number(item.bookId.price) * Number(item.quantity)).toFixed(2)}
                     </span>
                   </div>
                 ))}
               </div>
-              <div className="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-2 text-sm">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Shipping</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">Free</span>
+
+              {/* Coupon Code */}
+              <div className="pt-3 border-t border-line dark:border-line-dark space-y-2.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
+                  Promo code
+                </label>
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sage-50 dark:bg-sage-500/15 border border-sage-100 dark:border-sage-500/30 text-sm">
+                    <span className="inline-flex items-center gap-2 font-semibold text-sage-600 dark:text-sage-400">
+                      <FaTag className="w-3 h-3" />
+                      {appliedCoupon.code}
+                      <span className="font-normal text-xs">
+                        (−${appliedCoupon.discountAmount.toFixed(2)})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAppliedCoupon(null)}
+                      aria-label="Remove coupon"
+                      className="text-stone-500 hover:text-ink dark:hover:text-white"
+                    >
+                      <FaTimes className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      placeholder="WELCOME10"
+                      className="input-editorial !py-2.5 flex-1 uppercase"
+                    />
+                    <button
+                      type="button"
+                      disabled={applyingCoupon || !couponInput.trim()}
+                      onClick={handleApplyCoupon}
+                      className="btn-secondary !py-2.5 !px-5 shrink-0"
+                    >
+                      {applyingCoupon ? "..." : "Apply"}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Totals */}
+              <div className="border-t border-line dark:border-line-dark pt-4 space-y-2 text-sm">
+                <div className="flex justify-between text-stone-600 dark:text-stone-400">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">${totals.subtotal.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between items-center text-lg font-bold text-slate-900 dark:text-white pt-2">
-                  <span>Total</span>
-                  <span className="text-pink-600 dark:text-pink-400">
-                    ${calculateTotal().toFixed(2)}
+                {totals.discountAmount > 0 && (
+                  <div className="flex justify-between text-sage-600 dark:text-sage-400 font-medium">
+                    <span>Discount</span>
+                    <span className="tabular-nums">−${totals.discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-stone-600 dark:text-stone-400">
+                  <span>Shipping</span>
+                  <span className={`tabular-nums ${totals.shippingCost === 0 ? "text-sage-600 dark:text-sage-400 font-medium" : ""}`}>
+                    {totals.shippingCost === 0 ? "Free" : `$${totals.shippingCost.toFixed(2)}`}
                   </span>
                 </div>
+                <div className="flex justify-between text-stone-600 dark:text-stone-400">
+                  <span>Tax (8%)</span>
+                  <span className="tabular-nums">${totals.taxAmount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between items-center text-lg font-semibold text-ink dark:text-[#F4EFE8] pt-3 border-t border-line dark:border-line-dark">
+                  <span>Total</span>
+                  <span className="tabular-nums">${totals.totalAmount.toFixed(2)}</span>
+                </div>
               </div>
+
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white font-semibold shadow-lg hover:opacity-95 transition-opacity disabled:opacity-50"
+                className="btn-accent w-full !py-3.5"
                 disabled={isSubmitting || !validCartItems.length}
               >
-                {isSubmitting ? "Processing Order..." : "Place Order"}
+                {isSubmitting
+                  ? "Placing Order..."
+                  : `Place Order — $${totals.totalAmount.toFixed(2)}`}
               </button>
             </div>
           </div>

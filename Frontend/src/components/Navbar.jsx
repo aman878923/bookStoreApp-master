@@ -10,7 +10,7 @@ import {
   FaSun,
   FaMoon,
   FaUser,
-  FaShoppingCart,
+  FaShoppingBag,
 } from "react-icons/fa";
 
 const SearchBar = ({ searchTerm, onSearch, onSubmit }) => (
@@ -18,8 +18,8 @@ const SearchBar = ({ searchTerm, onSearch, onSubmit }) => (
     <input
       type="search"
       aria-label="Search books"
-      className="w-full bg-slate-100/90 dark:bg-slate-800/90 border border-transparent focus:border-pink-400 rounded-full py-2.5 pl-4 pr-11 text-sm text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500/30 transition-all"
-      placeholder="Search books..."
+      className="w-full bg-parchment/80 dark:bg-umber border border-transparent focus:border-line dark:focus:border-[#3D362F] focus:bg-white dark:focus:bg-espresso rounded-full py-2 pl-4 pr-10 text-sm text-ink dark:text-[#F4EFE8] placeholder-stone-500 dark:placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-clay-500/15 transition-all"
+      placeholder="Search titles or genres..."
       value={searchTerm}
       onChange={onSearch}
       autoComplete="off"
@@ -27,9 +27,9 @@ const SearchBar = ({ searchTerm, onSearch, onSubmit }) => (
     <button
       type="submit"
       aria-label="Submit search"
-      className="absolute right-3 p-1 text-slate-400 hover:text-pink-500 transition-colors"
+      className="absolute right-3 p-1 text-stone-500 hover:text-clay-500 dark:text-stone-400 dark:hover:text-clay-400 transition-colors"
     >
-      <FaSearch className="w-4 h-4" />
+      <FaSearch className="w-3.5 h-3.5" />
     </button>
   </form>
 );
@@ -47,9 +47,7 @@ function Navbar() {
     0
   );
 
-  const handleSearch = (e) => {
-    setSearchTerm(e.target.value);
-  };
+  const handleSearch = (e) => setSearchTerm(e.target.value);
 
   const handleSearchSubmit = async (e) => {
     e.preventDefault();
@@ -68,7 +66,7 @@ function Navbar() {
   };
 
   useEffect(() => {
-    const handleScroll = () => setSticky(window.scrollY > 10);
+    const handleScroll = () => setSticky(window.scrollY > 12);
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -87,30 +85,30 @@ function Navbar() {
 
   const navItems = [
     { to: "/", label: "Home", end: true },
-    { to: "/course", label: "Books" },
+    { to: "/course", label: "Catalog" },
     { to: "/about", label: "About" },
     { to: "/contact", label: "Contact" },
-    ...(authUser ? [{ to: "/dashboard", label: "Dashboard" }] : []),
+    ...(authUser ? [{ to: "/dashboard", label: "Account" }] : []),
     ...(authUser?.role === "admin" ? [{ to: "/admin", label: "Admin" }] : []),
   ];
 
   const desktopLinkClass = ({ isActive }) =>
-    `relative py-1 text-sm font-medium transition-colors duration-200 ${
+    `relative py-1 text-sm transition-colors duration-200 ${
       isActive
-        ? "text-pink-600 dark:text-pink-400 after:content-[''] after:absolute after:left-0 after:right-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-gradient-to-r after:from-pink-500 after:to-purple-500"
-        : "text-slate-700 dark:text-slate-200 hover:text-pink-500 dark:hover:text-pink-400"
+        ? "font-semibold text-ink dark:text-[#F4EFE8] after:content-[''] after:absolute after:left-0 after:right-0 after:-bottom-1 after:h-[1.5px] after:bg-clay-500 dark:after:bg-clay-400"
+        : "font-medium text-stone-600 dark:text-stone-400 hover:text-ink dark:hover:text-[#F4EFE8]"
     }`;
 
   return (
-    <nav
+    <header
       className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 border-b ${
         sticky
-          ? "bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg shadow-sm border-slate-200/80 dark:border-slate-800"
-          : "bg-white/95 dark:bg-slate-900/95 border-transparent"
+          ? "bg-paper/92 dark:bg-espresso/92 backdrop-blur-md border-line dark:border-line-dark"
+          : "bg-paper/85 dark:bg-espresso/85 backdrop-blur-sm border-transparent"
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20 gap-4">
+      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Primary">
+        <div className="flex items-center justify-between h-[72px] gap-4">
           {/* Logo and Mobile Menu Toggle */}
           <div className="flex items-center gap-3">
             <button
@@ -118,20 +116,21 @@ function Navbar() {
               aria-label={isMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={isMenuOpen}
               onClick={() => setIsMenuOpen((prev) => !prev)}
-              className="inline-flex items-center justify-center p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-pink-500 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden transition-colors"
+              className="inline-flex items-center justify-center p-2 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-parchment dark:hover:bg-umber md:hidden transition-colors"
             >
-              {isMenuOpen ? <FaTimes className="h-5 w-5" /> : <FaBars className="h-5 w-5" />}
+              {isMenuOpen ? <FaTimes className="h-4 w-4" /> : <FaBars className="h-4 w-4" />}
             </button>
-            <Link to="/" className="flex items-center gap-2 shrink-0">
-              <span className="font-display text-2xl sm:text-3xl font-bold bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-transparent bg-clip-text hover:opacity-85 transition-opacity">
-                bookWonder
-              </span>
+            <Link
+              to="/"
+              className="font-display text-2xl font-semibold tracking-tight text-ink dark:text-[#F4EFE8] shrink-0"
+            >
+              bookWonder<span className="text-clay-500 dark:text-clay-400">.</span>
             </Link>
           </div>
 
           {/* Desktop Search + Nav */}
           <div className="hidden md:flex items-center gap-6 lg:gap-8 flex-1 justify-end">
-            <div className="w-56 lg:w-72">
+            <div className="w-52 lg:w-64">
               <SearchBar
                 searchTerm={searchTerm}
                 onSearch={handleSearch}
@@ -152,16 +151,16 @@ function Navbar() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 pl-2 border-l border-line dark:border-line-dark">
               {authUser && (
                 <Link
                   to="/cart"
-                  aria-label={`Shopping cart with ${cartCount} items`}
-                  className="relative p-2.5 rounded-full text-slate-700 dark:text-slate-200 hover:text-pink-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  aria-label={`Shopping bag with ${cartCount} items`}
+                  className="relative p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
                 >
-                  <FaShoppingCart className="h-4 w-4" />
+                  <FaShoppingBag className="h-4 w-4" />
                   {cartCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white text-[10px] font-bold shadow">
+                    <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-clay-500 dark:bg-clay-400 text-white dark:text-espresso text-[10px] font-bold tabular-nums">
                       {cartCount > 99 ? "99+" : cartCount}
                     </span>
                   )}
@@ -172,12 +171,12 @@ function Navbar() {
                 type="button"
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 onClick={toggleTheme}
-                className="p-2.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
               >
                 {theme === "dark" ? (
-                  <FaSun className="h-4 w-4 text-yellow-400" />
+                  <FaSun className="h-4 w-4 text-clay-400" />
                 ) : (
-                  <FaMoon className="h-4 w-4 text-slate-600" />
+                  <FaMoon className="h-4 w-4" />
                 )}
               </button>
 
@@ -187,10 +186,10 @@ function Navbar() {
                 <button
                   type="button"
                   onClick={() => document.getElementById("my_modal_3")?.showModal()}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white text-sm font-semibold hover:opacity-95 transition-all shadow-md hover:shadow-pink-500/25"
+                  className="btn-primary !py-2 !px-5 !text-xs ml-1"
                 >
-                  <FaUser className="h-3.5 w-3.5" />
-                  <span>Login</span>
+                  <FaUser className="h-3 w-3" />
+                  <span>Sign in</span>
                 </button>
               )}
             </div>
@@ -201,12 +200,12 @@ function Navbar() {
             {authUser && (
               <Link
                 to="/cart"
-                aria-label={`Shopping cart with ${cartCount} items`}
-                className="relative p-2.5 rounded-full text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                aria-label={`Shopping bag with ${cartCount} items`}
+                className="relative p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
               >
-                <FaShoppingCart className="h-4 w-4" />
+                <FaShoppingBag className="h-4 w-4" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-pink-500 text-white text-[10px] font-bold">
+                  <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-clay-500 text-white text-[10px] font-bold tabular-nums">
                     {cartCount > 99 ? "99+" : cartCount}
                   </span>
                 )}
@@ -216,25 +215,25 @@ function Navbar() {
               type="button"
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               onClick={toggleTheme}
-              className="p-2.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
             >
               {theme === "dark" ? (
-                <FaSun className="h-4 w-4 text-yellow-400" />
+                <FaSun className="h-4 w-4 text-clay-400" />
               ) : (
-                <FaMoon className="h-4 w-4 text-slate-600" />
+                <FaMoon className="h-4 w-4" />
               )}
             </button>
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* Mobile Navigation Drawer */}
       <div
-        className={`md:hidden border-t border-slate-200 dark:border-slate-800 transition-all duration-300 ease-in-out ${
+        className={`md:hidden border-t border-line dark:border-line-dark transition-all duration-300 ease-in-out ${
           isMenuOpen ? "max-h-[480px] opacity-100" : "max-h-0 opacity-0 overflow-hidden border-t-0"
         }`}
       >
-        <div className="px-4 pt-3 pb-5 space-y-3 bg-white dark:bg-slate-900 shadow-lg">
+        <div className="px-4 pt-3 pb-5 space-y-3 bg-paper dark:bg-espresso shadow-lift">
           <SearchBar
             searchTerm={searchTerm}
             onSearch={handleSearch}
@@ -250,8 +249,8 @@ function Navbar() {
                 className={({ isActive }) =>
                   `block px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-pink-50 text-pink-600 dark:bg-pink-500/15 dark:text-pink-400"
-                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      ? "bg-parchment text-clay-600 dark:bg-umber dark:text-clay-400"
+                      : "text-stone-700 dark:text-stone-300 hover:bg-parchment/60 dark:hover:bg-umber/60"
                   }`
                 }
               >
@@ -259,7 +258,7 @@ function Navbar() {
               </NavLink>
             ))}
           </div>
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+          <div className="pt-3 border-t border-line dark:border-line-dark flex justify-end">
             {authUser ? (
               <Logout />
             ) : (
@@ -269,16 +268,16 @@ function Navbar() {
                   setIsMenuOpen(false);
                   document.getElementById("my_modal_3")?.showModal();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-600 text-white text-sm font-semibold shadow-md"
+                className="btn-primary w-full"
               >
                 <FaUser className="h-3.5 w-3.5" />
-                <span>Login</span>
+                <span>Sign in</span>
               </button>
             )}
           </div>
         </div>
       </div>
-    </nav>
+    </header>
   );
 }
 
