@@ -89,7 +89,7 @@ const CartItem = ({ item, onQuantityChange, onRemove, loading }) => {
   );
 };
 
-const CartSummary = ({ subtotal, onClear, loading, itemCount }) => {
+const CartSummary = ({ subtotal, onClear, loading, itemCount, isGuest }) => {
   const totals = computeOrderTotals(subtotal);
   const progressPct = Math.min(100, Math.round((totals.subtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
@@ -153,14 +153,26 @@ const CartSummary = ({ subtotal, onClear, loading, itemCount }) => {
         </div>
       </div>
 
-      <Link
-        to="/checkout"
-        className={`btn-primary w-full !py-3.5 ${loading ? "opacity-50 pointer-events-none" : ""}`}
-      >
-        Proceed to Checkout
-      </Link>
+      {isGuest ? (
+        <Link
+          to="/login"
+          state={{ from: "/checkout" }}
+          className="btn-primary w-full !py-3.5"
+        >
+          Sign in to Checkout
+        </Link>
+      ) : (
+        <Link
+          to="/checkout"
+          className={`btn-primary w-full !py-3.5 ${loading ? "opacity-50 pointer-events-none" : ""}`}
+        >
+          Proceed to Checkout
+        </Link>
+      )}
       <p className="text-[11px] text-center text-stone-500 dark:text-stone-400">
-        Promo codes can be applied at checkout.
+        {isGuest
+          ? "Your guest bag will merge into your account when you sign in."
+          : "Promo codes can be applied at checkout."}
       </p>
     </div>
   );
@@ -202,24 +214,6 @@ const Cart = () => {
       toast.error("Failed to clear bag");
     }
   };
-
-  if (!authUser) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-paper dark:bg-espresso px-4">
-        <div className="surface-card p-10 text-center max-w-md w-full space-y-4">
-          <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8]">
-            Sign in to view your bag
-          </h2>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
-            Your saved books and shopping bag stay synced to your account.
-          </p>
-          <Link to="/login" className="btn-primary">
-            Sign in
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-paper dark:bg-espresso pt-28 pb-20">
@@ -270,6 +264,7 @@ const Cart = () => {
                 onClear={handleClearCart}
                 loading={loading}
                 itemCount={validCartItems.length}
+                isGuest={!authUser}
               />
             </div>
           </div>

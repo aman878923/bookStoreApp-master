@@ -14,10 +14,12 @@ import toast from "react-hot-toast";
 import apiClient from "../api/client";
 import { useAuth } from "../context/AuthProvider";
 import { handleBookImageError } from "../utils/bookCover";
+import Cards from "./Cards";
 
 function Buy() {
   const [quantity, setQuantity] = useState(1);
   const [book, setBook] = useState(null);
+  const [relatedBooks, setRelatedBooks] = useState([]);
   const [review, setReview] = useState("");
   const [rating, setRating] = useState(5);
   const [editingReview, setEditingReview] = useState(null);
@@ -31,8 +33,12 @@ function Buy() {
   const fetchBook = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get(`/book/${id}`);
-      setBook(response.data);
+      const [bookRes, relatedRes] = await Promise.all([
+        apiClient.get(`/book/${id}`),
+        apiClient.get(`/book/${id}/related`).catch(() => ({ data: { books: [] } })),
+      ]);
+      setBook(bookRes.data);
+      setRelatedBooks(Array.isArray(relatedRes.data?.books) ? relatedRes.data.books : []);
     } catch (error) {
       console.error("Error fetching book:", error);
       toast.error("Failed to load book details");
@@ -43,6 +49,7 @@ function Buy() {
 
   useEffect(() => {
     fetchBook();
+    setQuantity(1);
   }, [fetchBook]);
 
   const handleEditClick = (reviewItem) => {
@@ -114,13 +121,8 @@ function Buy() {
 
   const handleAddToCart = async () => {
     if (isOutOfStock) return;
-    if (!authUser) {
-      toast.error("Please sign in to add items to your bag");
-      navigate("/login");
-      return;
-    }
     try {
-      await addToCart(book._id, quantity);
+      await addToCart(book._id, quantity, book);
       toast.success("Added to bag");
     } catch {
       toast.error("Failed to add to bag");
@@ -498,6 +500,33 @@ function Buy() {
             )}
           </div>
         </section>
+
+        {/* Related Books */}
+        {relatedBooks.length > 0 && (
+          <section className="mt-20 pt-14 border-t border-line dark:border-line-dark">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+              <div>
+                <p className="eyebrow mb-2">Keep Exploring</p>
+                <h2 className="font-display text-3xl font-medium text-ink dark:text-[#F4EFE8]">
+                  You might also like
+                </h2>
+              </div>
+              {book.category && (
+                <Link
+                  to={`/course?category=${encodeURIComponent(book.category)}`}
+                  className="editorial-link whitespace-nowrap w-fit"
+                >
+                  More in {book.category} →
+                </Link>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {relatedBooks.map((item) => (
+                <Cards key={item._id} item={item} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import Logout from "./Logout";
 import { useAuth } from "../context/AuthProvider";
-import apiClient from "../api/client";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   FaSearch,
@@ -49,21 +48,20 @@ function Navbar() {
 
   const handleSearch = (e) => setSearchTerm(e.target.value);
 
-  const handleSearchSubmit = async (e) => {
+  const handleSearchSubmit = (e) => {
     e.preventDefault();
     const trimmed = searchTerm.trim();
     if (!trimmed) return;
     setIsMenuOpen(false);
-    try {
-      const response = await apiClient.get(
-        `/book/search?q=${encodeURIComponent(trimmed)}`
-      );
-      navigate("/search", { state: { results: response.data, searchTerm: trimmed } });
-    } catch (error) {
-      console.error("Search error:", error);
-      navigate("/search", { state: { results: [], searchTerm: trimmed } });
-    }
+    navigate(`/search?q=${encodeURIComponent(trimmed)}`);
   };
+
+  useEffect(() => {
+    if (location.pathname === "/search") {
+      const q = new URLSearchParams(location.search).get("q") || "";
+      setSearchTerm(q);
+    }
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const handleScroll = () => setSticky(window.scrollY > 12);
@@ -152,20 +150,18 @@ function Navbar() {
             </div>
 
             <div className="flex items-center gap-2 pl-2 border-l border-line dark:border-line-dark">
-              {authUser && (
-                <Link
-                  to="/cart"
-                  aria-label={`Shopping bag with ${cartCount} items`}
-                  className="relative p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
-                >
-                  <FaShoppingBag className="h-4 w-4" />
-                  {cartCount > 0 && (
-                    <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-clay-500 dark:bg-clay-400 text-white dark:text-espresso text-[10px] font-bold tabular-nums">
-                      {cartCount > 99 ? "99+" : cartCount}
-                    </span>
-                  )}
-                </Link>
-              )}
+              <Link
+                to="/cart"
+                aria-label={`Shopping bag with ${cartCount} items`}
+                className="relative p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
+              >
+                <FaShoppingBag className="h-4 w-4" />
+                {cartCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-clay-500 dark:bg-clay-400 text-white dark:text-espresso text-[10px] font-bold tabular-nums">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </Link>
 
               <button
                 type="button"
@@ -197,20 +193,18 @@ function Navbar() {
 
           {/* Mobile quick cart + theme */}
           <div className="flex items-center gap-1 md:hidden">
-            {authUser && (
-              <Link
-                to="/cart"
-                aria-label={`Shopping bag with ${cartCount} items`}
-                className="relative p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
-              >
-                <FaShoppingBag className="h-4 w-4" />
-                {cartCount > 0 && (
-                  <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-clay-500 text-white text-[10px] font-bold tabular-nums">
-                    {cartCount > 99 ? "99+" : cartCount}
-                  </span>
-                )}
-              </Link>
-            )}
+            <Link
+              to="/cart"
+              aria-label={`Shopping bag with ${cartCount} items`}
+              className="relative p-2.5 rounded-full text-stone-700 dark:text-stone-200 hover:bg-parchment dark:hover:bg-umber transition-colors"
+            >
+              <FaShoppingBag className="h-4 w-4" />
+              {cartCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-clay-500 text-white text-[10px] font-bold tabular-nums">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </Link>
             <button
               type="button"
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}

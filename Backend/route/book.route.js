@@ -2,7 +2,9 @@ import express from "express";
 import {
   getBook,
   getBookById,
+  getBookCategories,
   getBookCount,
+  getRelatedBooks,
   searchBooks,
   createBook,
   updateBook,
@@ -18,7 +20,9 @@ const router = express.Router();
 // Public routes first
 router.get("/", getBook);
 router.get("/search", searchBooks);
+router.get("/categories", getBookCategories);
 router.get("/count", getBookCount);
+router.get("/:id/related", getRelatedBooks);
 router.get("/:id", getBookById);
 
 // Admin book CRUD routes

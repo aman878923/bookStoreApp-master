@@ -24,6 +24,11 @@ import {
   formatConversationHistory,
   buildBookstoreContextPrompt,
 } from "../utils/chatContext.js";
+import {
+  escapeRegex,
+  buildBookQueryFilter,
+  buildBookSortStage,
+} from "../utils/bookQuery.js";
 
 test("isValidOrderStatus accepts only defined lifecycle statuses", () => {
   for (const status of ALLOWED_ORDER_STATUSES) {
@@ -204,4 +209,80 @@ test("resolveAdminSeedConfig skips missing email, rejects invalid email, and nor
       password: "StrongPassword12!",
     }
   );
+});
+
+test("escapeRegex trims input and escapes regex metacharacters", () => {
+  assert.equal(escapeRegex("  C++ (2nd ed.)? [v1.0]  "), "C\\+\\+ \\(2nd ed\\.\\)\\? \\[v1\\.0\\]");
+  assert.equal(escapeRegex(null), "");
+  assert.equal(escapeRegex(undefined), "");
+});
+
+test("buildBookQueryFilter builds multi-field search, category, price, and stock filters", () => {
+  assert.deepEqual(buildBookQueryFilter({}), {});
+  assert.deepEqual(buildBookQueryFilter({ category: "all", q: "   " }), {});
+
+  assert.deepEqual(buildBookQueryFilter({ q: "978-0.*" }), {
+    $or: [
+      { name: { $regex: "978-0\\.\\*", $options: "i" } },
+      { author: { $regex: "978-0\\.\\*", $options: "i" } },
+      { isbn: { $regex: "978-0\\.\\*", $options: "i" } },
+      { category: { $regex: "978-0\\.\\*", $options: "i" } },
+      { title: { $regex: "978-0\\.\\*", $options: "i" } },
+    ],
+  });
+
+  assert.deepEqual(buildBookQueryFilter({ category: "Sci-Fi" }), {
+    category: { $regex: "^Sci-Fi$", $options: "i" },
+  });
+
+  assert.deepEqual(buildBookQueryFilter({ category: "ALL" }), {});
+
+  assert.deepEqual(buildBookQueryFilter({ minPrice: "10", maxPrice: "25" }), {
+    price: { $gte: 10, $lte: 25 },
+  });
+
+  assert.deepEqual(buildBookQueryFilter({ minPrice: "-5", maxPrice: "abc" }), {});
+
+  assert.deepEqual(buildBookQueryFilter({ inStock: "true" }), {
+    stock: { $gt: 0 },
+  });
+  assert.deepEqual(buildBookQueryFilter({ inStock: true }), {
+    stock: { $gt: 0 },
+  });
+  assert.deepEqual(buildBookQueryFilter({ inStock: "false" }), {});
+
+  assert.deepEqual(
+    buildBookQueryFilter({
+      q: "herbert",
+      category: "Fiction",
+      minPrice: 12,
+      maxPrice: 20,
+      inStock: "true",
+    }),
+    {
+      $and: [
+        {
+          $or: [
+            { name: { $regex: "herbert", $options: "i" } },
+            { author: { $regex: "herbert", $options: "i" } },
+            { isbn: { $regex: "herbert", $options: "i" } },
+            { category: { $regex: "herbert", $options: "i" } },
+            { title: { $regex: "herbert", $options: "i" } },
+          ],
+        },
+        { category: { $regex: "^Fiction$", $options: "i" } },
+        { price: { $gte: 12, $lte: 20 } },
+        { stock: { $gt: 0 } },
+      ],
+    }
+  );
+});
+
+test("buildBookSortStage returns expected sort orders for all modes", () => {
+  assert.deepEqual(buildBookSortStage("price_asc"), { price: 1, _id: 1 });
+  assert.deepEqual(buildBookSortStage("price_desc"), { price: -1, _id: 1 });
+  assert.deepEqual(buildBookSortStage("rating"), { avgRating: -1, reviewCount: -1, _id: 1 });
+  assert.deepEqual(buildBookSortStage("newest"), { createdAt: -1, _id: -1 });
+  assert.deepEqual(buildBookSortStage("featured"), { createdAt: -1, _id: 1 });
+  assert.deepEqual(buildBookSortStage(undefined), { createdAt: -1, _id: 1 });
 });

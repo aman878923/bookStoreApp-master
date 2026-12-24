@@ -1,7 +1,17 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FaFilter, FaSearch, FaTimes } from "react-icons/fa";
 import Cards from "./Cards";
 import apiClient from "../api/client";
+
+const PAGE_SIZE = 12;
+
+const PRICE_RANGES = [
+  { value: "all", label: "All Prices", min: undefined, max: undefined },
+  { value: "under-12", label: "Under $12", min: undefined, max: 12 },
+  { value: "12-20", label: "$12 – $20", min: 12, max: 20 },
+  { value: "21+", label: "$21+", min: 21, max: undefined },
+];
 
 const FilterChip = ({ active, onClick, children }) => (
   <button
@@ -17,125 +27,127 @@ const FilterChip = ({ active, onClick, children }) => (
   </button>
 );
 
-const getAverageRating = (book) => {
-  if (!Array.isArray(book.reviews) || book.reviews.length === 0) return 0;
-  return (
-    book.reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
-    book.reviews.length
-  );
-};
-
 function Course() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const selectedCategory = searchParams.get("category") || "all";
+  const priceRange = searchParams.get("price") || "all";
+  const inStockOnly = searchParams.get("inStock") === "true";
+  const sortBy = searchParams.get("sort") || "featured";
+  const urlQuery = searchParams.get("q") || "";
+  const page = Math.max(1, Number(searchParams.get("page") || 1));
+
   const [books, setBooks] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [priceRange, setPriceRange] = useState("all");
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState("featured");
-  const [localQuery, setLocalQuery] = useState("");
+  const [categories, setCategories] = useState(["all"]);
+  const [localQuery, setLocalQuery] = useState(urlQuery);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
 
+  const updateParams = (updates, { resetPage = true } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "" || value === "all" || value === false) {
+        next.delete(key);
+      } else {
+        next.set(key, String(value));
+      }
+    });
+    if (resetPage) next.delete("page");
+    setSearchParams(next);
+  };
+
+  // Sync local search input with external URL changes
   useEffect(() => {
-    const getBook = async () => {
+    setLocalQuery(urlQuery);
+  }, [urlQuery]);
+
+  // Debounce local search input into URL param
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (localQuery.trim() !== urlQuery.trim()) {
+        updateParams({ q: localQuery.trim() });
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localQuery]);
+
+  // Load distinct categories once
+  useEffect(() => {
+    const loadCategories = async () => {
       try {
-        setIsLoading(true);
-        const res = await apiClient.get("/book");
-        setBooks(Array.isArray(res.data) ? res.data : []);
+        const { data } = await apiClient.get("/book/categories");
+        if (Array.isArray(data?.categories)) {
+          setCategories(["all", ...data.categories]);
+        }
       } catch (error) {
-        console.error("Error fetching books:", error);
-      } finally {
-        setIsLoading(false);
+        console.error("Error fetching categories:", error);
       }
     };
-    getBook();
+    loadCategories();
   }, []);
 
-  const categories = useMemo(() => {
-    const dynamic = Array.from(
-      new Set(books.map((item) => item.category).filter(Boolean))
-    );
-    return ["all", ...dynamic];
-  }, [books]);
+  // Fetch filtered, sorted, paginated books from server
+  useEffect(() => {
+    let cancelled = false;
+    const fetchBooks = async () => {
+      try {
+        setIsLoading(true);
+        const rangeObj = PRICE_RANGES.find((r) => r.value === priceRange) || PRICE_RANGES[0];
+        const params = {
+          page,
+          limit: PAGE_SIZE,
+          sort: sortBy,
+        };
+        if (urlQuery.trim()) params.q = urlQuery.trim();
+        if (selectedCategory !== "all") params.category = selectedCategory;
+        if (rangeObj.min !== undefined) params.minPrice = rangeObj.min;
+        if (rangeObj.max !== undefined) params.maxPrice = rangeObj.max;
+        if (inStockOnly) params.inStock = "true";
 
-  const filteredBooks = useMemo(() => {
-    let result = [...books];
-
-    const query = localQuery.trim().toLowerCase();
-    if (query) {
-      result = result.filter(
-        (item) =>
-          item.name?.toLowerCase().includes(query) ||
-          item.author?.toLowerCase().includes(query) ||
-          item.isbn?.toLowerCase().includes(query) ||
-          item.title?.toLowerCase().includes(query) ||
-          item.category?.toLowerCase().includes(query)
-      );
-    }
-
-    if (selectedCategory !== "all") {
-      result = result.filter((item) => item.category === selectedCategory);
-    }
-
-    if (inStockOnly) {
-      result = result.filter(
-        (item) => item.stock === undefined || item.stock === null || Number(item.stock) > 0
-      );
-    }
-
-    if (priceRange !== "all") {
-      switch (priceRange) {
-        case "under-12":
-          result = result.filter((item) => Number(item.price) <= 12);
-          break;
-        case "12-20":
-          result = result.filter((item) => item.price > 12 && item.price <= 20);
-          break;
-        case "21+":
-          result = result.filter((item) => item.price > 20);
-          break;
-        default:
-          break;
+        const res = await apiClient.get("/book", { params });
+        if (cancelled) return;
+        const items = Array.isArray(res.data) ? res.data : [];
+        const headerTotal = Number(res.headers?.["x-total-count"]);
+        const headerPages = Number(res.headers?.["x-total-pages"]);
+        setBooks(items);
+        setTotalCount(Number.isFinite(headerTotal) ? headerTotal : items.length);
+        setTotalPages(Number.isFinite(headerPages) && headerPages >= 1 ? headerPages : 1);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Error fetching books:", error);
+          setBooks([]);
+          setTotalCount(0);
+          setTotalPages(1);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-    }
-
-    switch (sortBy) {
-      case "price_asc":
-        result.sort((a, b) => Number(a.price) - Number(b.price));
-        break;
-      case "price_desc":
-        result.sort((a, b) => Number(b.price) - Number(a.price));
-        break;
-      case "rating":
-        result.sort((a, b) => getAverageRating(b) - getAverageRating(a));
-        break;
-      default:
-        break;
-    }
-
-    return result;
-  }, [books, localQuery, selectedCategory, priceRange, inStockOnly, sortBy]);
+    };
+    fetchBooks();
+    return () => {
+      cancelled = true;
+    };
+  }, [urlQuery, selectedCategory, priceRange, inStockOnly, sortBy, page]);
 
   const hasActiveFilters =
     selectedCategory !== "all" ||
     priceRange !== "all" ||
     inStockOnly ||
     sortBy !== "featured" ||
-    localQuery.trim().length > 0;
+    urlQuery.trim().length > 0;
 
   const resetFilters = () => {
-    setSelectedCategory("all");
-    setPriceRange("all");
-    setInStockOnly(false);
-    setSortBy("featured");
     setLocalQuery("");
+    setSearchParams(new URLSearchParams());
   };
 
-  const priceRanges = [
-    { value: "all", label: "All Prices" },
-    { value: "under-12", label: "Under $12" },
-    { value: "12-20", label: "$12 – $20" },
-    { value: "21+", label: "$21+" },
-  ];
+  const goToPage = (nextPage) => {
+    updateParams({ page: nextPage <= 1 ? null : nextPage }, { resetPage: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div className="min-h-screen bg-paper dark:bg-espresso pt-28 pb-20">
@@ -158,7 +170,7 @@ function Course() {
               type="search"
               value={localQuery}
               onChange={(e) => setLocalQuery(e.target.value)}
-              placeholder="Filter by title, author, ISBN, or category..."
+              placeholder="Search by title, author, ISBN, or category..."
               aria-label="Filter catalog"
               className="input-editorial !pl-11 !rounded-full"
             />
@@ -167,11 +179,14 @@ function Course() {
           <div className="flex gap-3">
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e) =>
+                updateParams({ sort: e.target.value === "featured" ? null : e.target.value })
+              }
               aria-label="Sort books"
               className="input-editorial !w-auto !rounded-full !pr-8 cursor-pointer"
             >
               <option value="featured">Sort: Featured</option>
+              <option value="newest">Newest Arrivals</option>
               <option value="price_asc">Price: Low to High</option>
               <option value="price_desc">Price: High to Low</option>
               <option value="rating">Top Rated</option>
@@ -200,7 +215,7 @@ function Course() {
                   <FilterChip
                     key={category}
                     active={selectedCategory === category}
-                    onClick={() => setSelectedCategory(category)}
+                    onClick={() => updateParams({ category })}
                   >
                     {category === "all" ? "All Categories" : category}
                   </FilterChip>
@@ -214,11 +229,11 @@ function Course() {
                   Price
                 </h2>
                 <div className="flex flex-wrap gap-2">
-                  {priceRanges.map((range) => (
+                  {PRICE_RANGES.map((range) => (
                     <FilterChip
                       key={range.value}
                       active={priceRange === range.value}
-                      onClick={() => setPriceRange(range.value)}
+                      onClick={() => updateParams({ price: range.value })}
                     >
                       {range.label}
                     </FilterChip>
@@ -230,7 +245,7 @@ function Course() {
                 <input
                   type="checkbox"
                   checked={inStockOnly}
-                  onChange={(e) => setInStockOnly(e.target.checked)}
+                  onChange={(e) => updateParams({ inStock: e.target.checked })}
                   className="checkbox checkbox-xs rounded border-stone-400 checked:bg-clay-500 checked:border-clay-500"
                 />
                 <span>In stock only</span>
@@ -245,9 +260,14 @@ function Course() {
             <p className="text-sm text-stone-600 dark:text-stone-400 tabular-nums">
               Showing{" "}
               <span className="font-semibold text-ink dark:text-[#F4EFE8]">
-                {filteredBooks.length}
+                {books.length}
               </span>{" "}
-              {filteredBooks.length === 1 ? "book" : "books"}
+              of{" "}
+              <span className="font-semibold text-ink dark:text-[#F4EFE8]">
+                {totalCount}
+              </span>{" "}
+              {totalCount === 1 ? "book" : "books"}
+              {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ""}
             </p>
             {hasActiveFilters && (
               <button
@@ -271,7 +291,7 @@ function Course() {
               />
             ))}
           </div>
-        ) : filteredBooks.length === 0 ? (
+        ) : books.length === 0 ? (
           <div className="surface-card text-center py-16 px-6">
             <h2 className="font-display text-2xl font-medium text-ink dark:text-[#F4EFE8] mb-2">
               No matching books found
@@ -284,11 +304,37 @@ function Course() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredBooks.map((item) => (
-              <Cards key={item._id} item={item} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {books.map((item) => (
+                <Cards key={item._id} item={item} />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="mt-12 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => goToPage(page - 1)}
+                  className="btn-secondary !py-2 !px-5 !text-xs"
+                >
+                  Previous
+                </button>
+                <span className="text-xs font-medium text-stone-600 dark:text-stone-400 tabular-nums">
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => goToPage(page + 1)}
+                  className="btn-secondary !py-2 !px-5 !text-xs"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

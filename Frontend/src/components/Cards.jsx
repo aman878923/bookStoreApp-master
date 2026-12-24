@@ -27,14 +27,9 @@ function Cards({ item }) {
 
   const handleAddToCart = async () => {
     if (isOutOfStock) return;
-    if (!authUser) {
-      toast.error("Please sign in to add items to your bag");
-      navigate("/login");
-      return;
-    }
     try {
       setAdding(true);
-      await addToCart(item._id);
+      await addToCart(item._id, 1, item);
       toast.success("Added to bag");
     } catch {
       toast.error("Failed to add to bag");

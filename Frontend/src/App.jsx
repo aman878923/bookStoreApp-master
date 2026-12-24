@@ -38,7 +38,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/bookStoreApp-master" element={<Navigate to="/" replace />} />
-          <Route path="/course/*" element={authUser ? <Courses /> : <Navigate to="/signup" />} />
+          <Route path="/course/*" element={<Courses />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/buy/:id" element={<Buy />} />

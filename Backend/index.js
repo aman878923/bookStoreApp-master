@@ -36,6 +36,7 @@ app.use(
         ? false
         : true,
     credentials: true,
+    exposedHeaders: ["X-Total-Count", "X-Page", "X-Total-Pages"],
   })
 );
 app.use(express.json({ limit: "1mb" }));

@@ -6,23 +6,61 @@ import { verifyToken } from "../utils/jwt.js";
 import { parsePagination } from "../utils/pagination.js";
 import { extractBearerToken } from "../utils/authHeader.js";
 import { validateBookInput } from "../utils/validation.js";
+import { buildBookQueryFilter, buildBookSortStage } from "../utils/bookQuery.js";
+
+const queryBooks = async ({ filter, sort, pagination }) => {
+  const sortStage = buildBookSortStage(sort);
+  const useRatingPipeline = sort === "rating";
+
+  if (useRatingPipeline) {
+    const pipeline = [
+      { $match: filter },
+      {
+        $addFields: {
+          reviewCount: { $size: { $ifNull: ["$reviews", []] } },
+          avgRating: {
+            $cond: [
+              { $gt: [{ $size: { $ifNull: ["$reviews", []] } }, 0] },
+              { $avg: "$reviews.rating" },
+              0,
+            ],
+          },
+        },
+      },
+      { $sort: sortStage },
+    ];
+    if (pagination) {
+      pipeline.push({ $skip: pagination.skip }, { $limit: pagination.limit });
+    }
+    return Book.aggregate(pipeline);
+  }
+
+  let cursor = Book.find(filter).sort(sortStage);
+  if (pagination) {
+    cursor = cursor.skip(pagination.skip).limit(pagination.limit);
+  }
+  return cursor;
+};
 
 export const getBook = async (req, res) => {
   try {
+    const filter = buildBookQueryFilter(req.query);
+    const sort = typeof req.query.sort === "string" ? req.query.sort : "featured";
     const pagination = parsePagination(req.query);
+
     if (!pagination) {
-      const books = await Book.find();
+      const books = await queryBooks({ filter, sort, pagination: null });
       return res.status(200).json(books);
     }
 
     const [books, total] = await Promise.all([
-      Book.find().skip(pagination.skip).limit(pagination.limit),
-      Book.countDocuments(),
+      queryBooks({ filter, sort, pagination }),
+      Book.countDocuments(filter),
     ]);
     res.set({
       "X-Total-Count": String(total),
       "X-Page": String(pagination.page),
-      "X-Total-Pages": String(Math.ceil(total / pagination.limit)),
+      "X-Total-Pages": String(Math.max(1, Math.ceil(total / pagination.limit))),
     });
     res.status(200).json(books);
   } catch (error) {
@@ -30,6 +68,72 @@ export const getBook = async (req, res) => {
     res.status(500).json(error);
   }
 };
+
+export const getBookCategories = async (req, res) => {
+  try {
+    const categories = await Book.distinct("category");
+    const sorted = categories
+      .filter((c) => typeof c === "string" && c.trim())
+      .sort((a, b) => a.localeCompare(b));
+    res.status(200).json({ categories: sorted });
+  } catch (error) {
+    res.status(500).json({ message: "Error retrieving categories" });
+  }
+};
+
+export const getRelatedBooks = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid book id" });
+    }
+
+    const currentBook = await Book.findById(id).select("category author");
+    if (!currentBook) {
+      return res.status(404).json({ message: "Book not found" });
+    }
+
+    const limit = 4;
+    const matchClauses = [];
+    if (currentBook.author && currentBook.author !== "Unknown Author") {
+      matchClauses.push({ author: currentBook.author });
+    }
+    if (currentBook.category) {
+      matchClauses.push({ category: currentBook.category });
+    }
+
+    const candidates =
+      matchClauses.length > 0
+        ? await Book.find({
+            _id: { $ne: currentBook._id },
+            $or: matchClauses,
+          }).limit(12)
+        : [];
+
+    // Prioritize same author, then same category
+    const sorted = candidates.sort((a, b) => {
+      const aAuthor = a.author === currentBook.author ? 1 : 0;
+      const bAuthor = b.author === currentBook.author ? 1 : 0;
+      if (aAuthor !== bAuthor) return bAuthor - aAuthor;
+      return 0;
+    });
+
+    const related = sorted.slice(0, limit);
+
+    if (related.length < limit) {
+      const excludeIds = [currentBook._id, ...related.map((b) => b._id)];
+      const filler = await Book.find({ _id: { $nin: excludeIds } })
+        .sort({ createdAt: -1 })
+        .limit(limit - related.length);
+      related.push(...filler);
+    }
+
+    res.status(200).json({ success: true, books: related });
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching related books" });
+  }
+};
+
 export const getBookById = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -79,28 +183,23 @@ export const searchBooks = async (req, res) => {
       return res.status(400).json({ message: "Search term is required" });
     }
 
-    const escapedTerm = searchTerm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const filter = {
-      $or: [
-        { name: { $regex: escapedTerm, $options: "i" } },
-        { category: { $regex: escapedTerm, $options: "i" } },
-      ],
-    };
-
+    const filter = buildBookQueryFilter(req.query);
+    const sort = typeof req.query.sort === "string" ? req.query.sort : "featured";
     const pagination = parsePagination(req.query);
+
     if (!pagination) {
-      const books = await Book.find(filter);
+      const books = await queryBooks({ filter, sort, pagination: null });
       return res.status(200).json(books);
     }
 
     const [books, total] = await Promise.all([
-      Book.find(filter).skip(pagination.skip).limit(pagination.limit),
+      queryBooks({ filter, sort, pagination }),
       Book.countDocuments(filter),
     ]);
     res.set({
       "X-Total-Count": String(total),
       "X-Page": String(pagination.page),
-      "X-Total-Pages": String(Math.ceil(total / pagination.limit)),
+      "X-Total-Pages": String(Math.max(1, Math.ceil(total / pagination.limit))),
     });
     res.status(200).json(books);
   } catch (error) {
