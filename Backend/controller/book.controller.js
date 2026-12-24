@@ -5,6 +5,7 @@ import UserActivity from "../model/userActivity.model.js";
 import { verifyToken } from "../utils/jwt.js";
 import { parsePagination } from "../utils/pagination.js";
 import { extractBearerToken } from "../utils/authHeader.js";
+import { validateBookInput } from "../utils/validation.js";
 
 export const getBook = async (req, res) => {
   try {
@@ -252,3 +253,117 @@ export const deleteReview = async (req, res) => {
       .json({ message: "Error deleting review", error: error.message });
   }
 };
+
+export const createBook = async (req, res) => {
+  try {
+    const { valid, errors, data } = validateBookInput(req.body);
+    if (!valid) {
+      return res.status(400).json({
+        success: false,
+        message: errors[0],
+        errors,
+      });
+    }
+
+    const book = await Book.create({
+      ...data,
+      reviews: [],
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Book created successfully",
+      book,
+    });
+  } catch (error) {
+    console.error("Create book error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create book",
+    });
+  }
+};
+
+export const updateBook = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid book id",
+      });
+    }
+
+    const { valid, errors, data } = validateBookInput(req.body, { partial: true });
+    if (!valid) {
+      return res.status(400).json({
+        success: false,
+        message: errors[0],
+        errors,
+      });
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No fields provided to update",
+      });
+    }
+
+    const book = await Book.findByIdAndUpdate(id, data, {
+      new: true,
+      runValidators: true,
+    });
+    if (!book) {
+      return res.status(404).json({
+        success: false,
+        message: "Book not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Book updated successfully",
+      book,
+    });
+  } catch (error) {
+    console.error("Update book error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update book",
+    });
+  }
+};
+
+export const deleteBook = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid book id",
+      });
+    }
+
+    const book = await Book.findByIdAndDelete(id);
+    if (!book) {
+      return res.status(404).json({
+        success: false,
+        message: "Book not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Book deleted successfully",
+      deletedId: id,
+    });
+  } catch (error) {
+    console.error("Delete book error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete book",
+    });
+  }
+};
+

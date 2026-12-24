@@ -91,6 +91,7 @@ function Navbar() {
     { to: "/about", label: "About" },
     { to: "/contact", label: "Contact" },
     ...(authUser ? [{ to: "/dashboard", label: "Dashboard" }] : []),
+    ...(authUser?.role === "admin" ? [{ to: "/admin", label: "Admin" }] : []),
   ];
 
   const desktopLinkClass = ({ isActive }) =>

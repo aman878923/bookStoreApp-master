@@ -17,6 +17,7 @@ import Checkout from "./components/Checkout";
 import OrderDetails from "./components/OrderDetails";
 import ResetPassword from "./components/ResetPassword";
 import ChatButton from "./components/Chat/ChatButton.jsx";
+import AdminDashboard from "./components/Admin/AdminDashboard.jsx";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -62,6 +63,18 @@ function App() {
           <Route
             path="/dashboard/*"
             element={authUser ? <Dashboard /> : <Navigate to="/login" state={{ from: '/dashboard' }} />}
+          />
+          <Route
+            path="/admin"
+            element={
+              !authUser ? (
+                <Navigate to="/login" state={{ from: "/admin" }} />
+              ) : authUser.role === "admin" ? (
+                <AdminDashboard />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

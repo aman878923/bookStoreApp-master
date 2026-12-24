@@ -1,9 +1,12 @@
 import mongoose from "mongoose";
 import Order from "../model/order.model.js";
 import Book from "../model/book.model.js";
+import User from "../model/user.model.js";
 import UserActivity from "../model/userActivity.model.js";
 import { sendOrderConfirmationEmail } from "../utils/emailService.js";
 import { computeVerifiedOrder } from "../utils/orderPricing.js";
+import { ALLOWED_ORDER_STATUSES, isValidOrderStatus } from "../utils/validation.js";
+import { emitOrderCreated, emitOrderStatusUpdated } from "../config/socket.js";
 
 const ALLOWED_PAYMENT_METHODS = new Set(["credit_card", "debit_card", "paypal"]);
 const REQUIRED_ADDRESS_FIELDS = ["street", "city", "state", "zipCode", "country"];
@@ -98,7 +101,11 @@ export const createOrder = async (req, res) => {
       }))
     );
 
-    await order.populate("books.book");
+    await order.populate([
+      { path: "books.book" },
+      { path: "user", select: "fullname email" },
+    ]);
+    emitOrderCreated(order);
     await sendOrderConfirmationEmail(req.user.email, order);
 
     res.status(201).json({
@@ -195,10 +202,13 @@ export const getOrderById = async (req, res) => {
     }
 
     if (order.user.toString() !== req.user.id) {
-      return res.status(403).json({
-        success: false,
-        message: "Not authorized to view this order",
-      });
+      const requestingUser = await User.findById(req.user.id).select("role");
+      if (!requestingUser || requestingUser.role !== "admin") {
+        return res.status(403).json({
+          success: false,
+          message: "Not authorized to view this order",
+        });
+      }
     }
 
     res.status(200).json({
@@ -213,3 +223,72 @@ export const getOrderById = async (req, res) => {
     });
   }
 };
+
+export const getAllOrders = async (req, res) => {
+  try {
+    const orders = await Order.find()
+      .sort({ createdAt: -1 })
+      .populate("user", "fullname email")
+      .populate("books.book", "name price category image");
+
+    return res.status(200).json({
+      success: true,
+      orders,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch orders",
+    });
+  }
+};
+
+export const updateOrderStatus = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order id",
+      });
+    }
+
+    if (!isValidOrderStatus(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid status. Allowed values: ${ALLOWED_ORDER_STATUSES.join(", ")}`,
+      });
+    }
+
+    const order = await Order.findByIdAndUpdate(
+      orderId,
+      { status },
+      { new: true, runValidators: true }
+    )
+      .populate("user", "fullname email")
+      .populate("books.book", "name price category image");
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    emitOrderStatusUpdated(order);
+
+    return res.status(200).json({
+      success: true,
+      message: "Order status updated",
+      order,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update order status",
+    });
+  }
+};
+

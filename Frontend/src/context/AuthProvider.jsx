@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import axios from "axios";
-import apiClient from "../api/client";
+import { io } from "socket.io-client";
+import toast from "react-hot-toast";
+import apiClient, { API_BASE_URL } from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -15,6 +17,8 @@ export const AuthProvider = ({ children }) => {
   });
 
   const [cartItems, setCartItems] = useState([]);
+  const [wishlistItems, setWishlistItems] = useState([]);
+  const [socket, setSocket] = useState(null);
   const [theme, setTheme] = useState(() => {
     const savedTheme = localStorage.getItem("theme");
     return savedTheme ? savedTheme : "light";
@@ -26,6 +30,7 @@ export const AuthProvider = ({ children }) => {
     delete axios.defaults.headers.common['Authorization'];
     setAuthUser(null);
     setCartItems([]);
+    setWishlistItems([]);
   }, []);
 
   useEffect(() => {
@@ -44,12 +49,57 @@ export const AuthProvider = ({ children }) => {
     }
   }, [authUser?._id]);
 
-  // Fetch cart items on user login
+  const fetchWishlistItems = useCallback(async () => {
+    if (!authUser?._id) return;
+    try {
+      const response = await apiClient.get("/wishlist");
+      setWishlistItems(response.data.items || []);
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+    }
+  }, [authUser?._id]);
+
+  // Fetch cart and wishlist items on user login
   useEffect(() => {
     if (authUser) {
       fetchCartItems();
+      fetchWishlistItems();
     }
-  }, [authUser, fetchCartItems]);
+  }, [authUser, fetchCartItems, fetchWishlistItems]);
+
+  // Maintain authenticated Socket.IO connection for live order updates
+  useEffect(() => {
+    const token = localStorage.getItem("Token");
+    if (!authUser?._id || !token) {
+      setSocket((prev) => {
+        if (prev) prev.disconnect();
+        return null;
+      });
+      return undefined;
+    }
+
+    const socketInstance = io(API_BASE_URL, {
+      auth: { token },
+      transports: ["websocket", "polling"],
+    });
+
+    socketInstance.on("order:statusUpdated", (payload) => {
+      const ownerId =
+        typeof payload?.order?.user === "object" && payload.order.user?._id
+          ? payload.order.user._id
+          : payload?.order?.user;
+      if (ownerId && String(ownerId) === String(authUser._id) && payload?.orderId) {
+        const shortId = String(payload.orderId).slice(-6);
+        toast.success(`Order #${shortId} is now ${payload.status}`);
+      }
+    });
+
+    setSocket(socketInstance);
+
+    return () => {
+      socketInstance.disconnect();
+    };
+  }, [authUser?._id]);
 
   // Update theme in localStorage and apply to document
   useEffect(() => {
@@ -105,6 +155,37 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const toggleWishlist = async (bookId) => {
+    const { data } = await apiClient.post("/wishlist/toggle", { bookId });
+    if (Array.isArray(data?.items)) {
+      setWishlistItems(data.items);
+    }
+    return Boolean(data?.saved);
+  };
+
+  const removeFromWishlist = async (bookId) => {
+    const { data } = await apiClient.post("/wishlist/remove", { bookId });
+    if (Array.isArray(data?.items)) {
+      setWishlistItems(data.items);
+    }
+  };
+
+  const wishlistIdSet = useMemo(
+    () =>
+      new Set(
+        (wishlistItems || [])
+          .map((item) => item?.bookId?._id)
+          .filter(Boolean)
+          .map(String)
+      ),
+    [wishlistItems]
+  );
+
+  const isInWishlist = useCallback(
+    (bookId) => Boolean(bookId && wishlistIdSet.has(String(bookId))),
+    [wishlistIdSet]
+  );
+
   const handleLogin = async (loginData) => {
     try {
       const response = await apiClient.post('/user/login', loginData);
@@ -136,14 +217,20 @@ export const AuthProvider = ({ children }) => {
     authUser,
     setAuthUser,
     cartItems,
+    wishlistItems,
     addToCart,
     updateCartQuantity,
     removeFromCart,
     clearCart,
+    toggleWishlist,
+    removeFromWishlist,
+    isInWishlist,
+    fetchWishlistItems,
     handleLogin,
     handleLogout,
     theme,
     toggleTheme,
+    socket,
     token: localStorage.getItem("Token"),
     fetchCartItems 
   };

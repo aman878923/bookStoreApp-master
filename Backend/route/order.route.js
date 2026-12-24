@@ -7,6 +7,8 @@ import {
   getOrderCount,
   getRevenue,
   getRecentOrders,
+  getAllOrders,
+  updateOrderStatus,
 } from "../controller/order.controller.js";
 
 const router = express.Router();
@@ -16,6 +18,8 @@ router.get("/my-orders", authenticateJWT, getUserOrders);
 router.get("/count", authenticateJWT, requireAdmin, getOrderCount);
 router.get("/revenue", authenticateJWT, requireAdmin, getRevenue);
 router.get("/recent", authenticateJWT, requireAdmin, getRecentOrders);
+router.get("/all", authenticateJWT, requireAdmin, getAllOrders);
+router.patch("/:orderId/status", authenticateJWT, requireAdmin, updateOrderStatus);
 router.get("/:orderId", authenticateJWT, getOrderById);
 
 export default router;

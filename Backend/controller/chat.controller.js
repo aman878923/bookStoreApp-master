@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import ChatSession from "../model/chat.model.js";
-import { geminiModel, generateBookstorePrompt } from "../config/gemini.js";
+import Book from "../model/book.model.js";
+import Order from "../model/order.model.js";
+import { geminiModel, buildBookstoreContextPrompt } from "../config/gemini.js";
 
 export const startChatSession = async (req, res) => {
     try {
@@ -51,6 +53,25 @@ export const sendMessage = async (req, res) => {
             });
         }
 
+        if (!session.active) {
+            return res.status(400).json({
+                success: false,
+                message: "This chat session has ended. Please start a new chat."
+            });
+        }
+
+        const priorHistory = session.messages.slice(-10);
+
+        const [catalogBooks, userOrders] = await Promise.all([
+            Book.find().select("name title category price").limit(25).lean(),
+            Order.find({ user: userId })
+                .sort({ createdAt: -1 })
+                .limit(5)
+                .select("status totalAmount books createdAt")
+                .populate("books.book", "name")
+                .lean(),
+        ]);
+
         // Add user message
         session.messages.push({
             content: sanitizedContent,
@@ -58,8 +79,13 @@ export const sendMessage = async (req, res) => {
             userId
         });
 
-        // Generate AI response using Gemini (stored as plain text/markdown; rendered safely on client)
-        const prompt = generateBookstorePrompt(sanitizedContent);
+        // Generate AI response grounded in live catalog, orders, and session history
+        const prompt = buildBookstoreContextPrompt({
+            userMessage: sanitizedContent,
+            history: priorHistory,
+            catalogBooks,
+            userOrders,
+        });
         const result = await geminiModel.generateContent(prompt);
         const response = await result.response;
         const aiResponse = response.text().trim();
@@ -93,7 +119,7 @@ export const getChatHistory = async (req, res) => {
         const userId = req.user.id;
         const sessions = await ChatSession.find({ userId })
             .sort({ lastActivity: -1 })
-            .limit(10);
+            .limit(15);
 
         res.status(200).json({
             success: true,

@@ -9,6 +9,7 @@ import userRoute from "./route/user.route.js";
 import cartRoute from "./route/cart.route.js";
 import seedFreeBooks from "./inti/FreeBooks.js";
 import seedPaidBooks from "./inti/modeData.js";
+import seedAdmin from "./inti/seedAdmin.js";
 import morgan from "morgan";
 import { setupSocket } from "./config/socket.js";
 import chatRoutes from "./route/chat.route.js";
@@ -16,6 +17,7 @@ import chatRoutes from "./route/chat.route.js";
 import http from "http";
 import recommendationRoutes from "./route/recommendation.route.js";
 import orderRoute from "./route/order.route.js";
+import wishlistRoute from "./route/wishlist.route.js";
 
 const app = express();
 dotenv.config();
@@ -61,6 +63,7 @@ mongoose
     console.log("✅ Connected to MongoDB successfully");
     seedFreeBooks();
     seedPaidBooks();
+    seedAdmin();
   })
   .catch((error) => {
     console.log("❌ MongoDB connection error:", error);
@@ -85,15 +88,13 @@ app.use("/user", userRoute);
 app.use("/contact", contactRoute);
 app.use("/cart", cartRoute);
 app.use("/order", orderRoute);
+app.use("/wishlist", wishlistRoute);
 app.use("/api/recommendations", recommendationRoutes);
-
-
-
 app.use("/api/chat", chatRoutes);
 
 // Setup Socket.io
 const server = http.createServer(app);
-const io = setupSocket(server);
+const io = setupSocket(server, allowedOrigins);
 
 // Socket event handlers
 io.on("connection", (socket) => {

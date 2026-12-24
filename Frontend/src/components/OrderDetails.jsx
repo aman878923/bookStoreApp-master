@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import apiClient from "../api/client";
+import { useAuth } from "../context/AuthProvider";
 
 const ORDER_STEPS = ["pending", "processing", "shipped", "delivered"];
 
 const OrderDetails = () => {
   const { orderId } = useParams();
+  const { socket } = useAuth();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -32,6 +34,23 @@ const OrderDetails = () => {
       fetchOrder();
     }
   }, [orderId]);
+
+  useEffect(() => {
+    if (!socket || !orderId) return undefined;
+
+    const handleStatusUpdated = (payload) => {
+      if (String(payload?.orderId) === String(orderId)) {
+        setOrder((prev) =>
+          payload.order || (prev ? { ...prev, status: payload.status } : prev)
+        );
+      }
+    };
+
+    socket.on("order:statusUpdated", handleStatusUpdated);
+    return () => {
+      socket.off("order:statusUpdated", handleStatusUpdated);
+    };
+  }, [socket, orderId]);
 
   if (loading) {
     return (

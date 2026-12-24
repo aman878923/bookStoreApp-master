@@ -1,15 +1,24 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { buildBookstoreContextPrompt } from "../utils/chatContext.js";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
+const parsedMaxTokens = Number(process.env.GEMINI_MAX_TOKENS);
+const maxOutputTokens =
+  Number.isInteger(parsedMaxTokens) && parsedMaxTokens >= 100
+    ? parsedMaxTokens
+    : 600;
+
 export const geminiModel = genAI.getGenerativeModel({
-  model: "gemini-3.1-pro-preview",
+  model: process.env.GEMINI_MODEL || "gemini-3.1-pro-preview",
   generationConfig: {
-    maxOutputTokens: 200, // Adjust this number to control response length
+    maxOutputTokens,
   },
 });
 
 export const generateBookstorePrompt = (userMessage) => {
-  return `As a bookstore assistant, help with: ${userMessage}. 
-    and help in Consider book recommendations, order inquiries, and general bookstore information if user asks. and answer in under 200 tokens `;
+  return buildBookstoreContextPrompt({ userMessage });
 };
+
+export { buildBookstoreContextPrompt };
+

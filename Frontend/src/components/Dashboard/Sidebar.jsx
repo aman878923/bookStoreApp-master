@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaUser, FaShoppingBag, FaCog, FaSignOutAlt } from 'react-icons/fa';
+import { FaUser, FaShoppingBag, FaHeart, FaCog, FaSignOutAlt } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthProvider';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -11,6 +11,7 @@ const Sidebar = ({ activeSection, setActiveSection }) => {
   const menuItems = [
     { id: 'profile', label: 'Profile', icon: <FaUser /> },
     { id: 'orders', label: 'Orders', icon: <FaShoppingBag /> },
+    { id: 'wishlist', label: 'Wishlist', icon: <FaHeart /> },
     { id: 'settings', label: 'Settings', icon: <FaCog /> },
   ];
 

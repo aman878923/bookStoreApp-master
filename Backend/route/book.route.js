@@ -2,14 +2,16 @@ import express from "express";
 import {
   getBook,
   getBookById,
+  getBookCount,
   searchBooks,
+  createBook,
+  updateBook,
+  deleteBook,
   addReview,
   updateReview,
   deleteReview,
 } from "../controller/book.controller.js";
-import { authenticateJWT } from "../middleware/auth.js";
-import { getBookCount } from '../controller/book.controller.js';
-
+import { authenticateJWT, requireAdmin } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -19,7 +21,10 @@ router.get("/search", searchBooks);
 router.get("/count", getBookCount);
 router.get("/:id", getBookById);
 
-
+// Admin book CRUD routes
+router.post("/", authenticateJWT, requireAdmin, createBook);
+router.put("/:id", authenticateJWT, requireAdmin, updateBook);
+router.delete("/:id", authenticateJWT, requireAdmin, deleteBook);
 
 // Protected review routes
 router.post("/:id/reviews", authenticateJWT, addReview);

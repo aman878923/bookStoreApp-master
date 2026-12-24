@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaShoppingCart, FaStar } from "react-icons/fa";
+import { FaHeart, FaRegHeart, FaShoppingCart, FaStar } from "react-icons/fa";
 import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
 import { handleBookImageError } from "../utils/bookCover";
 
 function Cards({ item }) {
-  const { authUser, addToCart } = useAuth();
+  const { authUser, addToCart, isInWishlist, toggleWishlist } = useAuth();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
+  const [savingWishlist, setSavingWishlist] = useState(false);
+  const saved = isInWishlist(item._id);
 
   const isFree = Number(item.price) === 0;
   const reviewCount = Array.isArray(item.reviews) ? item.reviews.length : 0;
@@ -36,6 +38,25 @@ function Cards({ item }) {
     }
   };
 
+  const handleWishlistToggle = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!authUser) {
+      toast.error("Please login to save books to your wishlist");
+      navigate("/login");
+      return;
+    }
+    try {
+      setSavingWishlist(true);
+      const isNowSaved = await toggleWishlist(item._id);
+      toast.success(isNowSaved ? "Saved to wishlist" : "Removed from wishlist");
+    } catch {
+      toast.error("Failed to update wishlist");
+    } finally {
+      setSavingWishlist(false);
+    }
+  };
+
   return (
     <article className="w-full h-full">
       <div className="group bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700 hover:border-pink-400 dark:hover:border-pink-500 shadow-sm hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300 h-full min-h-[420px] flex flex-col overflow-hidden">
@@ -48,6 +69,19 @@ function Cards({ item }) {
             className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          <button
+            type="button"
+            onClick={handleWishlistToggle}
+            disabled={savingWishlist}
+            aria-label={saved ? `Remove ${item.name} from wishlist` : `Save ${item.name} to wishlist`}
+            className={`absolute top-3 left-3 p-2 rounded-full shadow-md backdrop-blur-sm transition-all disabled:opacity-50 ${
+              saved
+                ? "bg-pink-500 text-white"
+                : "bg-white/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-200 hover:text-pink-500"
+            }`}
+          >
+            {saved ? <FaHeart className="w-3.5 h-3.5" /> : <FaRegHeart className="w-3.5 h-3.5" />}
+          </button>
           <span
             className={`absolute top-3 right-3 text-white text-xs px-3 py-1 rounded-full font-semibold shadow-md ${
               isFree

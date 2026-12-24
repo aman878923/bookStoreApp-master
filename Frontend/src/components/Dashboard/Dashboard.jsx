@@ -3,6 +3,7 @@ import { useAuth } from "../../context/AuthProvider";
 import Sidebar from "./Sidebar";
 import Profile from "./Profile";
 import Orders from "./Orders";
+import Wishlist from "./Wishlist";
 import Settings from "./Settings";
 import { useEffect } from "react";
 const Dashboard = () => {
@@ -30,6 +31,8 @@ const Dashboard = () => {
         return <Profile user={authUser} />;
       case "orders":
         return <Orders />;
+      case "wishlist":
+        return <Wishlist />;
       case "settings":
         return <Settings />;
       default:

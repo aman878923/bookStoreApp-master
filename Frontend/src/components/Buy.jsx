@@ -8,6 +8,8 @@ import {
   FaPlus,
   FaEdit,
   FaTrash,
+  FaHeart,
+  FaRegHeart,
 } from "react-icons/fa";
 import { useAuth } from "../context/AuthProvider";
 import toast from "react-hot-toast";
@@ -20,9 +22,11 @@ function Buy() {
   const [rating, setRating] = useState(5);
   const [editingReview, setEditingReview] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [savingWishlist, setSavingWishlist] = useState(false);
   const { id } = useParams();
   const navigate = useNavigate();
-  const { authUser, addToCart } = useAuth();
+  const { authUser, addToCart, isInWishlist, toggleWishlist } = useAuth();
+  const savedInWishlist = isInWishlist(book?._id);
 
   const fetchBook = useCallback(async () => {
     try {
@@ -115,6 +119,23 @@ function Buy() {
       toast.success("Item added to cart");
     } catch {
       toast.error("Failed to add item to cart");
+    }
+  };
+
+  const handleWishlistToggle = async () => {
+    if (!authUser) {
+      toast.error("Please login to save books to your wishlist");
+      navigate("/login");
+      return;
+    }
+    try {
+      setSavingWishlist(true);
+      const isNowSaved = await toggleWishlist(book._id);
+      toast.success(isNowSaved ? "Saved to wishlist" : "Removed from wishlist");
+    } catch {
+      toast.error("Failed to update wishlist");
+    } finally {
+      setSavingWishlist(false);
     }
   };
 
@@ -264,6 +285,26 @@ function Buy() {
                     ? "Add Free Book to Cart"
                     : `Add to Cart — $${(Number(book.price) * quantity).toFixed(2)}`}
                 </span>
+              </button>
+
+              {/* Wishlist Toggle Button */}
+              <button
+                type="button"
+                onClick={handleWishlistToggle}
+                disabled={savingWishlist}
+                aria-label={savedInWishlist ? "Remove from wishlist" : "Save to wishlist"}
+                className={`py-3.5 px-6 rounded-full border-2 font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50 ${
+                  savedInWishlist
+                    ? "border-pink-500 bg-pink-50 text-pink-600 dark:bg-pink-500/15 dark:text-pink-300"
+                    : "border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:border-pink-400 hover:text-pink-600"
+                }`}
+              >
+                {savedInWishlist ? (
+                  <FaHeart className="w-4 h-4 text-pink-500" />
+                ) : (
+                  <FaRegHeart className="w-4 h-4" />
+                )}
+                <span>{savedInWishlist ? "Saved" : "Save"}</span>
               </button>
             </div>
           </div>

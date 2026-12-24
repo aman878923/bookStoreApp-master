@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../../api/client";
+import { useAuth } from "../../context/AuthProvider";
 
 const STATUS_BADGES = {
   pending: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
@@ -11,6 +12,7 @@ const STATUS_BADGES = {
 };
 
 const Orders = () => {
+  const { socket } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -29,6 +31,22 @@ const Orders = () => {
     };
     fetchOrders();
   }, []);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const handleStatusUpdated = ({ orderId, status, order }) => {
+      if (!orderId) return;
+      setOrders((prev) =>
+        prev.map((o) => (o._id === orderId ? order || { ...o, status } : o))
+      );
+    };
+
+    socket.on("order:statusUpdated", handleStatusUpdated);
+    return () => {
+      socket.off("order:statusUpdated", handleStatusUpdated);
+    };
+  }, [socket]);
 
   return (
     <div className="space-y-6">
