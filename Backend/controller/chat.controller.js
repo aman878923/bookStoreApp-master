@@ -106,6 +106,13 @@ export const sendMessage = async (req, res) => {
             session
         });
     } catch (error) {
+        if (error.status === 429) {
+            console.warn("Gemini quota or rate limit exceeded; check the configured model and API quota.");
+            return res.status(429).json({
+                success: false,
+                message: "The reading assistant is temporarily unavailable because its usage limit was reached. Please try again later."
+            });
+        }
         console.error("Send message error:", error);
         res.status(500).json({
             success: false,

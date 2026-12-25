@@ -6,7 +6,8 @@
     "type": "module",
     "scripts": {
         "test": "node --test test/*.test.js",
-        "start": "nodemon index.js"
+        "start": "nodemon index.js",
+        "migrate:username-index": "node scripts/removeLegacyUsernameIndex.js"
     },
     "repository": {
         "type": "git",

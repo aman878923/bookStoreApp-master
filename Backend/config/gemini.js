@@ -10,7 +10,7 @@ const maxOutputTokens =
     : 600;
 
 export const geminiModel = genAI.getGenerativeModel({
-  model: process.env.GEMINI_MODEL || "gemini-3.1-pro-preview",
+  model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   generationConfig: {
     maxOutputTokens,
   },

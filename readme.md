@@ -1,5 +1,11 @@
 # MERN Bookstore App
 
+## Troubleshooting startup and chat
+
+If admin seeding or signup fails with `E11000` on `username_1` and a null username, the database has an old unique index that the current user schema no longer uses. Back up the database, configure `MongoDBURI` in `Backend/.env` for the affected database, and run `npm run migrate:username-index --prefix Backend` once. The command removes only the matching legacy unique index; it does not remove user documents. Restart the backend to retry admin seeding. For a hosted database, run it with the hosted connection string in a secure environment with permission to manage indexes.
+
+If chat returns a usage limit error, check the Gemini API project's quota and billing, and configure `GEMINI_MODEL` to a model available to that project. A zero quota cannot be fixed by retrying requests; wait for quota to reset if applicable, or adjust the project's access. See [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits).
+
 This is a full-stack e-commerce bookstore application built using the MERN stack:
 *   MongoDB as the NoSQL database
 *   Express.js as the Node.js web framework
