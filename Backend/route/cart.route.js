@@ -7,6 +7,7 @@ import {
   clearCart 
 } from "../controller/cart.controller.js";
 import { authenticateJWT } from "../middleware/auth.js";
+import { suggestCartBook } from "../controller/discovery.controller.js";
 
 const router = express.Router();
 
@@ -17,6 +18,7 @@ router.post("/add", authenticateJWT, addToCart);
 router.put("/update", authenticateJWT, updateCartQuantity);
 
 // Get user's cart
+router.get("/suggestion", authenticateJWT, suggestCartBook);
 router.get("/:userId", authenticateJWT, getCart);
 
 // Remove item from cart

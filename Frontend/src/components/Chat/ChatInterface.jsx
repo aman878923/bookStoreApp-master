@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useMatch } from "react-router-dom";
 import apiClient from "../../api/client";
 
 const isSafeHttpUrl = (rawUrl) => {
@@ -89,7 +90,10 @@ const QUICK_PROMPTS = [
   "Best classics for beginners",
 ];
 
+const BOOK_PROMPTS = ["What is the pacing like?", "How difficult is it to read?", "Any content warnings?"];
+
 const ChatInterface = ({ onClose }) => {
+  const bookId = useMatch("/buy/:id")?.params.id;
   const [messages, setMessages] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -101,6 +105,7 @@ const ChatInterface = ({ onClose }) => {
   const [sessionError, setSessionError] = useState("");
   const [loadingChat, setLoadingChat] = useState(true);
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -110,7 +115,7 @@ const ChatInterface = ({ onClose }) => {
     try {
       setSessionError("");
       setLoadingChat(true);
-      const { data } = await apiClient.post("/api/chat/session/start");
+      const { data } = await apiClient.post("/api/chat/session/start", { bookId });
       if (data?.session?._id) {
         setSessionId(data.session._id);
         setSessionActive(true);
@@ -135,7 +140,7 @@ const ChatInterface = ({ onClose }) => {
     try {
       setSessionError("");
       setLoadingChat(true);
-      const { data } = await apiClient.get("/api/chat/history");
+      const { data } = await apiClient.get("/api/chat/history", { params: { bookId } });
       const fetchedSessions = Array.isArray(data?.sessions) ? data.sessions : [];
       setSessions(fetchedSessions);
 
@@ -265,7 +270,7 @@ const ChatInterface = ({ onClose }) => {
           />
           <div className="min-w-0">
             <h3 className="font-display text-sm sm:text-base font-medium leading-tight truncate">
-              Reading Assistant
+              {bookId ? "Spoiler-free Book Assistant" : "Reading Assistant"}
             </h3>
             <p className="text-[11px] text-stone-300 truncate">
               {loadingChat
@@ -273,7 +278,7 @@ const ChatInterface = ({ onClose }) => {
                 : !sessionId
                 ? "Offline"
                 : sessionActive
-                ? "Catalog & order aware"
+                ? bookId ? "About this book" : "Catalog & order aware"
                 : "Session ended"}
             </p>
           </div>
@@ -394,14 +399,14 @@ const ChatInterface = ({ onClose }) => {
               </div>
               <div>
                 <p className="font-display text-lg font-medium text-ink dark:text-[#F4EFE8]">
-                  Need help picking a book?
+                  {bookId ? "What would you like to know?" : "Need help picking a book?"}
                 </p>
                 <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
-                  Ask about our catalog, recommendations, or your recent orders.
+                  {bookId ? "Ask about pacing, reading difficulty, content warnings, or compare it with another title." : "Ask about our catalog, recommendations, or your recent orders."}
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
-                {QUICK_PROMPTS.map((prompt) => (
+                {(bookId ? BOOK_PROMPTS : QUICK_PROMPTS).map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -412,6 +417,16 @@ const ChatInterface = ({ onClose }) => {
                     {prompt}
                   </button>
                 ))}
+                {bookId && (
+                  <button type="button" className="text-xs px-3 py-1.5 rounded-full border border-line dark:border-line-dark"
+                    disabled={!sessionId || !sessionActive}
+                    onClick={() => {
+                      setInput("Compare this book with ");
+                      inputRef.current?.focus();
+                    }}>
+                    Compare with another book
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -469,6 +484,7 @@ const ChatInterface = ({ onClose }) => {
             <>
               <form onSubmit={sendMessage} className="flex gap-2 items-center">
                 <input
+                  ref={inputRef}
                   type="text"
                   value={input}
                   onChange={(e) => { setInput(e.target.value); setSessionError(""); }}

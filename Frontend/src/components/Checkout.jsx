@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { FaTag, FaTimes } from "react-icons/fa";
@@ -32,7 +32,7 @@ const EMPTY_ADDRESS = {
 
 const Checkout = () => {
   const navigate = useNavigate();
-  const { authUser, cartItems, clearCart, refreshUser } = useAuth();
+  const { authUser, cartItems, clearCart, refreshUser, addToCart } = useAuth();
   const savedAddresses = authUser?.addresses || [];
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,6 +62,9 @@ const Checkout = () => {
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [suggestion, setSuggestion] = useState(null);
+  const [addingSuggestion, setAddingSuggestion] = useState(false);
+  const [suggestionAdded, setSuggestionAdded] = useState(false);
 
   const validCartItems = (cartItems || []).filter((item) => item?.bookId);
 
@@ -77,7 +80,50 @@ const Checkout = () => {
       0
     ) || 0;
 
-  const totals = computeOrderTotals(subtotal, appliedCoupon?.discountAmount || 0);
+  const cartKey = validCartItems.map((item) => item.bookId._id).sort().join(",");
+  const userId = authUser?._id;
+  useEffect(() => {
+    if (!userId || !cartKey || suggestionAdded || orderCompleted) return;
+    const controller = new AbortController();
+    apiClient.get("/cart/suggestion", { signal: controller.signal, timeout: 5000 })
+      .then(({ data }) => setSuggestion({ cartKey, book: data.book }))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [userId, cartKey, suggestionAdded, orderCompleted]);
+
+  const couponCode = appliedCoupon?.code;
+  const couponNeedsCheck = Boolean(couponCode && appliedCoupon.subtotal !== subtotal);
+  useEffect(() => {
+    if (!couponNeedsCheck) return;
+    const controller = new AbortController();
+    apiClient.post("/order/validate-coupon", { code: couponCode, subtotal }, { signal: controller.signal, timeout: 8000 })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setAppliedCoupon({ ...data.coupon, subtotal });
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setAppliedCoupon(null);
+        setCouponInput(couponCode);
+        toast.error(error.response?.data?.message || "Could not recheck your coupon. Please apply it again.");
+      });
+    return () => controller.abort();
+  }, [couponCode, couponNeedsCheck, subtotal]);
+
+  const totals = computeOrderTotals(subtotal, couponNeedsCheck ? 0 : appliedCoupon?.discountAmount || 0);
+  const suggestedBook = !suggestionAdded && suggestion?.cartKey === cartKey ? suggestion.book : null;
+
+  const handleAddSuggestion = async () => {
+    if (!suggestedBook || addingSuggestion || isSubmitting) return;
+    setAddingSuggestion(true);
+    try {
+      await addToCart(suggestedBook._id);
+      setSuggestionAdded(true);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not add this book.");
+    } finally {
+      setAddingSuggestion(false);
+    }
+  };
 
   const handleSelectSavedAddress = (addr) => {
     setSelectedAddressId(addr._id);
@@ -107,7 +153,7 @@ const Checkout = () => {
         subtotal,
       });
       if (data?.success && data.coupon) {
-        setAppliedCoupon(data.coupon);
+        setAppliedCoupon({ ...data.coupon, subtotal });
         setCouponInput("");
         toast.success(`Coupon ${data.coupon.code} applied`);
       }
@@ -121,7 +167,7 @@ const Checkout = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting || !validCartItems.length) return;
+    if (isSubmitting || addingSuggestion || applyingCoupon || couponNeedsCheck || !validCartItems.length) return;
 
     setIsSubmitting(true);
     try {
@@ -356,6 +402,18 @@ const Checkout = () => {
                 ))}
               </div>
 
+              {suggestedBook && (
+                <div className="rounded-xl border border-line p-3 dark:border-line-dark">
+                  <p className="text-sm font-semibold">You might also like</p>
+                  <Link to={`/buy/${suggestedBook._id}`} className="text-sm underline">{suggestedBook.name}</Link>
+                  <p className="text-sm">${Number(suggestedBook.price).toFixed(2)}</p>
+                  <button type="button" className="btn-secondary mt-2"
+                    disabled={addingSuggestion || isSubmitting || applyingCoupon || couponNeedsCheck} onClick={handleAddSuggestion}>
+                    {addingSuggestion ? "Adding…" : "Add to cart"}
+                  </button>
+                </div>
+              )}
+
               {/* Coupon Code */}
               <div className="pt-3 border-t border-line dark:border-line-dark space-y-2.5">
                 <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
@@ -367,7 +425,7 @@ const Checkout = () => {
                       <FaTag className="w-3 h-3" />
                       {appliedCoupon.code}
                       <span className="font-normal text-xs">
-                        (−${appliedCoupon.discountAmount.toFixed(2)})
+                        {couponNeedsCheck ? "Checking…" : `(−$${appliedCoupon.discountAmount.toFixed(2)})`}
                       </span>
                     </span>
                     <button
@@ -431,7 +489,7 @@ const Checkout = () => {
               <button
                 type="submit"
                 className="btn-accent w-full !py-3.5"
-                disabled={isSubmitting || !validCartItems.length}
+                disabled={isSubmitting || addingSuggestion || applyingCoupon || couponNeedsCheck || !validCartItems.length}
               >
                 {isSubmitting
                   ? "Placing Order..."

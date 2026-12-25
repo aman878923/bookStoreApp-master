@@ -28,6 +28,11 @@ const chatSessionSchema = mongoose.Schema({
         required: true
     },
     messages: [messageSchema],
+    bookId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Book",
+        default: null
+    },
     active: {
         type: Boolean,
         default: true

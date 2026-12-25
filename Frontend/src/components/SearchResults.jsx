@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FaSearch } from "react-icons/fa";
 import apiClient from "../api/client";
 import Cards from "./Cards";
 import Footer from "./Footer";
+import MoodSearch from "./MoodSearch";
 
 const PAGE_SIZE = 12;
 
@@ -11,6 +12,7 @@ function SearchResults() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = (searchParams.get("q") || "").trim();
   const page = Math.max(1, Number(searchParams.get("page") || 1));
+  const moodMode = searchParams.get("mode") === "mood";
 
   const [results, setResults] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -19,7 +21,7 @@ function SearchResults() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!query) {
+    if (!query || moodMode) {
       setResults([]);
       setTotalCount(0);
       setTotalPages(1);
@@ -59,7 +61,7 @@ function SearchResults() {
     return () => {
       cancelled = true;
     };
-  }, [query, page]);
+  }, [query, page, moodMode]);
 
   const goToPage = (nextPage) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -79,9 +81,12 @@ function SearchResults() {
             ← Back to Catalog
           </Link>
           <h1 className="font-display text-3xl sm:text-4xl font-medium text-ink dark:text-[#F4EFE8]">
-            {query ? `Search results for “${query}”` : "Search the catalog"}
+            {moodMode ? "Mood search" : query ? `Search results for “${query}”` : "Search the catalog"}
           </h1>
-          {!loading && query && (
+          <Link className="underline text-sm" to={moodMode ? "/search" : "/search?mode=mood"}>
+            {moodMode ? "Regular search" : "Ask in your own words"}
+          </Link>
+          {!moodMode && !loading && query && (
             <p className="text-sm text-stone-600 dark:text-stone-400 mt-1.5 tabular-nums">
               {totalCount} {totalCount === 1 ? "book" : "books"} found
               {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ""}
@@ -89,7 +94,7 @@ function SearchResults() {
           )}
         </div>
 
-        {loading ? (
+        {moodMode ? <MoodSearch /> : loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {[0, 1, 2, 3].map((idx) => (
               <div

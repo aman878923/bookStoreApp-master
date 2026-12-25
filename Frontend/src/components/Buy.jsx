@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   FaStar,
@@ -228,6 +228,17 @@ function Buy() {
                 </p>
               )}
             </div>
+
+            {authUser ? (
+              <button type="button" className="btn-secondary"
+                onClick={() => window.dispatchEvent(new Event("bookwonder:ask-about-book"))}>
+                Ask about this book
+              </button>
+            ) : (
+              <Link className="underline text-sm" to="/login" state={{ from: `/buy/${id}` }}>
+                Sign in to ask about this book
+              </Link>
+            )}
 
             {/* Rating */}
             <div className="flex items-center gap-3 text-sm text-stone-600 dark:text-stone-400">

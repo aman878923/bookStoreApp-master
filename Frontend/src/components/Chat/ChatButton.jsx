@@ -1,12 +1,24 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useMatch } from "react-router-dom";
 import ChatInterface from "./ChatInterface";
 import { useAuth } from "../../context/AuthProvider";
 
 const ChatButton = () => {
-  const [isOpen, setIsOpen] = useState(false);
   const { authUser } = useAuth();
-
+  const bookId = useMatch("/buy/:id")?.params.id;
   if (!authUser) return null;
+  return <ChatLauncher key={bookId || "store"} />;
+};
+
+// The launcher and book page share one dialog.
+const ChatLauncher = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener("bookwonder:ask-about-book", open);
+    return () => window.removeEventListener("bookwonder:ask-about-book", open);
+  }, []);
 
   return (
     <>
@@ -34,7 +46,7 @@ const ChatButton = () => {
           </svg>
         </button>
       )}
-      {isOpen && <ChatInterface onClose={() => setIsOpen(false)} />}
+      {isOpen && <ChatInterface onClose={close} />}
     </>
   );
 };
