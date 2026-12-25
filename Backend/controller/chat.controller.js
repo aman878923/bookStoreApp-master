@@ -45,6 +45,12 @@ export const sendMessage = async (req, res) => {
         }
 
         const sanitizedContent = content.trim();
+        if (sanitizedContent.length > 2000) {
+            return res.status(400).json({
+                success: false,
+                message: "Messages must be 2,000 characters or fewer."
+            });
+        }
         const session = await ChatSession.findOne({ _id: sessionId, userId });
         if (!session) {
             return res.status(404).json({
@@ -89,6 +95,9 @@ export const sendMessage = async (req, res) => {
         const result = await geminiModel.generateContent(prompt);
         const response = await result.response;
         const aiResponse = response.text().trim();
+        if (!aiResponse) {
+            throw new Error("Gemini returned an empty response");
+        }
 
         // Add AI response to session
         session.messages.push({

@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { buildBookstoreContextPrompt } from "../utils/chatContext.js";
 

@@ -139,9 +139,7 @@ const ChatInterface = ({ onClose }) => {
       const fetchedSessions = Array.isArray(data?.sessions) ? data.sessions : [];
       setSessions(fetchedSessions);
 
-      const latestActive = fetchedSessions.find(
-        (s) => s.active && Array.isArray(s.messages) && s.messages.length > 0
-      );
+      const latestActive = fetchedSessions.find((s) => s.active);
       if (latestActive) {
         setSessionId(latestActive._id);
         setSessionActive(Boolean(latestActive.active));
@@ -203,6 +201,7 @@ const ChatInterface = ({ onClose }) => {
     const userText = rawText.trim();
     if (!userText || !sessionId || !sessionActive || isSending) return;
 
+    setSessionError("");
     setMessages((prev) => [...prev, { content: userText, sender: "user" }]);
     setInput("");
     setIsSending(true);
@@ -230,15 +229,12 @@ const ChatInterface = ({ onClose }) => {
       }
     } catch (error) {
       console.error("Error sending message:", error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          content:
-            error.response?.data?.message ||
-            "Sorry, I couldn't process that right now. Please try again.",
-          sender: "bot",
-        },
-      ]);
+      setMessages((prev) => prev.slice(0, -1));
+      setInput(userText);
+      setSessionError(
+        error.response?.data?.message ||
+        "Your message could not be sent. Please try again."
+      );
     } finally {
       setIsSending(false);
     }
@@ -274,7 +270,7 @@ const ChatInterface = ({ onClose }) => {
             <p className="text-[11px] text-stone-300 truncate">
               {loadingChat
                 ? "Connecting..."
-                : !sessionId || sessionError
+                : !sessionId
                 ? "Offline"
                 : sessionActive
                 ? "Catalog & order aware"
@@ -286,6 +282,7 @@ const ChatInterface = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setShowHistory((prev) => !prev)}
+            disabled={isSending}
             title="Chat history"
             aria-label="Toggle chat history"
             className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
@@ -297,6 +294,7 @@ const ChatInterface = ({ onClose }) => {
           <button
             type="button"
             onClick={startNewSession}
+            disabled={isSending || loadingChat}
             title="Start new chat"
             aria-label="Start new chat"
             className="hover:bg-white/15 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors"
@@ -473,7 +471,8 @@ const ChatInterface = ({ onClose }) => {
                 <input
                   type="text"
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => { setInput(e.target.value); setSessionError(""); }}
+                  maxLength={2000}
                   placeholder={sessionId ? "Ask about books or orders..." : "Connecting..."}
                   disabled={!sessionId || isSending || loadingChat}
                   aria-label="Chat message"
@@ -493,7 +492,7 @@ const ChatInterface = ({ onClose }) => {
                   <button
                     type="button"
                     onClick={handleEndSession}
-                    disabled={isEnding}
+                    disabled={isEnding || isSending}
                     className="text-[11px] text-stone-500 hover:text-clay-600 dark:text-stone-400 dark:hover:text-clay-400 transition-colors disabled:opacity-50"
                   >
                     {isEnding ? "Ending..." : "End chat session"}
