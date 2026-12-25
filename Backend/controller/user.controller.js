@@ -87,11 +87,17 @@ export const signup = async (req, res) => {
       html: getWelcomeEmailTemplate(fullname),
     };
 
-    await transporter.sendMail(mailOptions);
+    let welcomeEmailSent = false;
+    try {
+      await transporter.sendMail(mailOptions);
+      welcomeEmailSent = true;
+    } catch (error) {
+      console.error("Signup welcome email failed:", error.code || error.message);
+    }
 
     res.status(201).json({
       success: true,
-      message: "Signup successful! Welcome email sent.",
+      message: welcomeEmailSent ? "Signup successful! Welcome email sent." : "Signup successful!",
       token,
       user: {
         _id: newUser._id,
@@ -289,7 +295,9 @@ export const forgotPassword = async (req, res) => {
         { expiresIn: "15m" }
       );
 
-      const resetLink = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+      const frontendUrl = process.env.FRONTEND_URL?.split(",").map((origin) => origin.trim()).find(Boolean);
+      if (!frontendUrl) throw new Error("FRONTEND_URL is required for password reset");
+      const resetLink = new URL(`/reset-password/${resetToken}`, frontendUrl).href;
       const safeResetLink = escapeHtml(resetLink);
       await transporter.sendMail({
         from: process.env.EMAIL_USER,

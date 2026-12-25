@@ -18,6 +18,8 @@ import http from "http";
 import recommendationRoutes from "./route/recommendation.route.js";
 import orderRoute from "./route/order.route.js";
 import wishlistRoute from "./route/wishlist.route.js";
+import adminRoute from "./route/admin.route.js";
+import imageRoute from "./route/image.route.js";
 
 const app = express();
 dotenv.config();
@@ -92,6 +94,8 @@ app.use("/order", orderRoute);
 app.use("/wishlist", wishlistRoute);
 app.use("/api/recommendations", recommendationRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/admin", adminRoute);
+app.use("/api/images", imageRoute);
 
 // Setup Socket.io
 const server = http.createServer(app);

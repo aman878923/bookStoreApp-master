@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import apiClient from "../../api/client";
+import { IMAGE_TYPES, uploadImage } from "../../api/images";
 import { useAuth } from "../../context/AuthProvider";
 
 const Profile = ({ user }) => {
@@ -9,6 +10,8 @@ const Profile = ({ user }) => {
   const [fullname, setFullname] = useState(user?.fullname || "");
   const [profileImage, setProfileImage] = useState(user?.profileImage || "");
   const [saving, setSaving] = useState(false);
+  const [photoFile, setPhotoFile] = useState(null);
+  const photoInput = useRef(null);
 
   useEffect(() => {
     setFullname(user?.fullname || "");
@@ -24,9 +27,15 @@ const Profile = ({ user }) => {
 
     try {
       setSaving(true);
+      const image = photoFile ? await uploadImage("profile-photo", photoFile) : profileImage.trim();
+      if (photoFile) {
+        setProfileImage(image);
+        setPhotoFile(null);
+        if (photoInput.current) photoInput.current.value = "";
+      }
       const { data } = await apiClient.put("/user/profile", {
         fullname: fullname.trim(),
-        profileImage: profileImage.trim(),
+        profileImage: image,
       });
 
       if (data?.success && data.user) {
@@ -36,7 +45,7 @@ const Profile = ({ user }) => {
         toast.success("Profile updated");
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to update profile");
+      toast.error(error.response?.data?.message || error.message || "Failed to update profile");
     } finally {
       setSaving(false);
     }
@@ -68,6 +77,10 @@ const Profile = ({ user }) => {
               placeholder="https://example.com/avatar.jpg"
               className="input-editorial"
             />
+            <label className="block mt-2 text-sm">
+              Upload a photo (JPEG, PNG, or WebP, up to 5 MB)
+              <input ref={photoInput} type="file" accept={IMAGE_TYPES} disabled={saving} onChange={(e) => setPhotoFile(e.target.files[0] || null)} className="block mt-1" />
+            </label>
           </div>
         )}
       </div>
@@ -105,7 +118,9 @@ const Profile = ({ user }) => {
               </button>
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => {
+                  setPhotoFile(null);
                   setFullname(user?.fullname || "");
                   setProfileImage(user?.profileImage || "");
                   setIsEditing(false);

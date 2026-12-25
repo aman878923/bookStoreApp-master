@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { CouponManager, CustomerLookup } from "./AdminDirectory";
 import { Link } from "react-router-dom";
 import {
   FaBook,
@@ -11,6 +12,7 @@ import {
 } from "react-icons/fa";
 import toast from "react-hot-toast";
 import apiClient from "../../api/client";
+import { IMAGE_TYPES, uploadImage } from "../../api/images";
 import { useAuth } from "../../context/AuthProvider";
 import { handleBookImageError } from "../../utils/bookCover";
 
@@ -88,7 +90,6 @@ const AdminDashboard = () => {
   });
   const [books, setBooks] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [recentUsers, setRecentUsers] = useState([]);
   const [bookSearch, setBookSearch] = useState("");
   const [orderFilter, setOrderFilter] = useState("all");
 
@@ -97,6 +98,8 @@ const AdminDashboard = () => {
   const [editingBook, setEditingBook] = useState(null);
   const [bookForm, setBookForm] = useState(EMPTY_BOOK_FORM);
   const [savingBook, setSavingBook] = useState(false);
+  const [coverFile, setCoverFile] = useState(null);
+  const coverInput = useRef(null);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
   const loadAdminData = useCallback(async () => {
@@ -109,7 +112,6 @@ const AdminDashboard = () => {
         revenueRes,
         booksRes,
         ordersRes,
-        usersRes,
       ] = await Promise.all([
         apiClient.get("/book/count"),
         apiClient.get("/user/count"),
@@ -117,7 +119,6 @@ const AdminDashboard = () => {
         apiClient.get("/order/revenue"),
         apiClient.get("/book"),
         apiClient.get("/order/all"),
-        apiClient.get("/user/recent"),
       ]);
 
       setStats({
@@ -128,7 +129,6 @@ const AdminDashboard = () => {
       });
       setBooks(Array.isArray(booksRes.data) ? booksRes.data : []);
       setOrders(Array.isArray(ordersRes.data?.orders) ? ordersRes.data.orders : []);
-      setRecentUsers(Array.isArray(usersRes.data) ? usersRes.data : []);
     } catch (error) {
       console.error("Failed to load admin data:", error);
       toast.error(error.response?.data?.message || "Failed to load admin dashboard");
@@ -197,12 +197,14 @@ const AdminDashboard = () => {
   }, [orders, orderFilter]);
 
   const openCreateModal = () => {
+    setCoverFile(null);
     setEditingBook(null);
     setBookForm(EMPTY_BOOK_FORM);
     setModalOpen(true);
   };
 
   const openEditModal = (book) => {
+    setCoverFile(null);
     setEditingBook(book);
     setBookForm({
       name: book.name || "",
@@ -224,6 +226,12 @@ const AdminDashboard = () => {
     e.preventDefault();
     try {
       setSavingBook(true);
+      const image = coverFile ? await uploadImage("book-cover", coverFile) : bookForm.image.trim();
+      if (coverFile) {
+        setBookForm((previous) => ({ ...previous, image }));
+        setCoverFile(null);
+        if (coverInput.current) coverInput.current.value = "";
+      }
       const payload = {
         name: bookForm.name.trim(),
         author: bookForm.author.trim() || "Unknown Author",
@@ -235,7 +243,7 @@ const AdminDashboard = () => {
         isbn: bookForm.isbn.trim(),
         publisher: bookForm.publisher.trim(),
         pages: bookForm.pages ? Number(bookForm.pages) : null,
-        image: bookForm.image.trim(),
+        image,
       };
 
       if (editingBook) {
@@ -256,7 +264,7 @@ const AdminDashboard = () => {
       }
       setModalOpen(false);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to save book");
+      toast.error(error.response?.data?.message || error.message || "Failed to save book");
     } finally {
       setSavingBook(false);
     }
@@ -297,7 +305,8 @@ const AdminDashboard = () => {
     { id: "overview", label: "Overview" },
     { id: "books", label: `Books (${books.length})` },
     { id: "orders", label: `Orders (${orders.length})` },
-    { id: "users", label: `Users (${recentUsers.length})` },
+    { id: "users", label: "Customers" },
+    { id: "coupons", label: "Coupons" },
   ];
 
   return (
@@ -671,49 +680,8 @@ const AdminDashboard = () => {
               </div>
             )}
 
-            {/* Users Tab */}
-            {activeTab === "users" && (
-              <div className="surface-card overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-parchment/60 dark:bg-umber-soft text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                      <tr>
-                        <th className="px-5 py-3">Name</th>
-                        <th className="px-5 py-3">Email</th>
-                        <th className="px-5 py-3">Role</th>
-                        <th className="px-5 py-3">Joined</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line dark:divide-line-dark">
-                      {recentUsers.map((u) => (
-                        <tr key={u._id} className="hover:bg-parchment/35 dark:hover:bg-umber-soft/50 transition-colors">
-                          <td className="px-5 py-3 font-medium text-ink dark:text-[#F4EFE8]">
-                            {u.fullname}
-                          </td>
-                          <td className="px-5 py-3 text-stone-600 dark:text-stone-300">
-                            {u.email}
-                          </td>
-                          <td className="px-5 py-3">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                                u.role === "admin"
-                                  ? "bg-clay-50 text-clay-600 dark:bg-clay-500/20 dark:text-clay-400"
-                                  : "bg-parchment text-stone-700 dark:bg-umber-soft dark:text-stone-300"
-                              }`}
-                            >
-                              {u.role || "user"}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3 text-stone-500 dark:text-stone-400">
-                            {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+            {activeTab === "users" && <CustomerLookup />}
+            {activeTab === "coupons" && <CouponManager />}
           </>
         )}
       </div>
@@ -873,16 +841,20 @@ const AdminDashboard = () => {
                 </label>
                 <input
                   type="url"
-                  required
+                  required={!coverFile}
                   value={bookForm.image}
                   onChange={(e) => setBookForm((prev) => ({ ...prev, image: e.target.value }))}
                   placeholder="https://example.com/cover.jpg"
                   className="input-editorial"
                 />
+                <label className="block mt-2 text-sm">
+                  Upload a cover (JPEG, PNG, or WebP, up to 5 MB)
+                  <input ref={coverInput} type="file" accept={IMAGE_TYPES} disabled={savingBook} onChange={(e) => setCoverFile(e.target.files[0] || null)} className="block mt-1" />
+                </label>
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary !py-2.5 !px-5">
+                <button type="button" disabled={savingBook} onClick={() => setModalOpen(false)} className="btn-secondary !py-2.5 !px-5">
                   Cancel
                 </button>
                 <button type="submit" disabled={savingBook} className="btn-accent !py-2.5 !px-6">

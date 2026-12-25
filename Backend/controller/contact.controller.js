@@ -28,7 +28,7 @@ export const sendContactEmail = async (req, res) => {
 
     const mailOptions = {
       from: process.env.EMAIL_USER,
-      to: process.env.CONTACT_EMAIL || "aman.agarwal7385@gmail.com",
+      to: process.env.CONTACT_EMAIL || process.env.EMAIL_USER,
       subject: `New Contact Form Submission: ${safeSubject}`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
@@ -55,7 +55,6 @@ export const sendContactEmail = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to send your message. Please try again.",
-      error: error.message,
     });
   }
 };
@@ -107,7 +106,6 @@ export const sendWelcomeEmail = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to send welcome email",
-      error: error.message,
     });
   }
 };

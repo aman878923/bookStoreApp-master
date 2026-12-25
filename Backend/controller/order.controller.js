@@ -73,6 +73,8 @@ export const validateCoupon = async (req, res) => {
 
 export const createOrder = async (req, res) => {
   const decrementedItems = [];
+  let reservedCouponId;
+  let orderCreated = false;
   try {
     const { books, shippingAddress, paymentMethod, couponCode, saveAddress } = req.body;
     const userId = req.user.id;
@@ -174,9 +176,27 @@ export const createOrder = async (req, res) => {
     }
 
     if (appliedCouponDoc) {
-      await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-        $inc: { usedCount: 1 },
-      });
+      const coupon = await Coupon.findOneAndUpdate(
+        {
+          _id: appliedCouponDoc._id,
+          active: true,
+          updatedAt: appliedCouponDoc.updatedAt,
+          $and: [
+            { $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] },
+            { $or: [{ usageLimit: null }, { $expr: { $lt: [{ $ifNull: ["$usedCount", 0] }, "$usageLimit"] } }] },
+          ],
+        },
+        { $inc: { usedCount: 1 } },
+        { timestamps: false }
+      );
+      if (!coupon) {
+        await restoreStock(decrementedItems);
+        return res.status(409).json({
+          success: false,
+          message: "This coupon changed or is no longer available. Please check it again.",
+        });
+      }
+      reservedCouponId = coupon._id;
     }
 
     const paymentReference = `PAY-${Date.now().toString(36).toUpperCase()}-${crypto
@@ -198,6 +218,7 @@ export const createOrder = async (req, res) => {
       taxAmount: pricing.taxAmount,
       totalAmount: pricing.totalAmount,
     });
+    orderCreated = true;
 
     await UserActivity.insertMany(
       verifiedBooks.map((item) => ({
@@ -251,7 +272,12 @@ export const createOrder = async (req, res) => {
       order,
     });
   } catch (error) {
-    await restoreStock(decrementedItems);
+    if (!orderCreated) {
+      if (reservedCouponId) {
+        await Coupon.updateOne({ _id: reservedCouponId }, { $inc: { usedCount: -1 } }, { timestamps: false });
+      }
+      await restoreStock(decrementedItems);
+    }
     res.status(500).json({
       success: false,
       message: "Failed to create order",
